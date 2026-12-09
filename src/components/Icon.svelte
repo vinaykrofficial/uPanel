@@ -75,6 +75,10 @@
     <path d="M12 3 2.5 20h19L12 3Z" /><path d="M12 9.5v4.5M12 17h.01" />
   {:else if name === 'refresh'}
     <path d="M3 12a9 9 0 0 1 15.3-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.3 6.4L3 16M3 21v-5h5" />
+  {:else if name === 'logout'}
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" y1="12" x2="9" y2="12" />
   {:else}
     <circle cx="12" cy="12" r="9" />
   {/if}

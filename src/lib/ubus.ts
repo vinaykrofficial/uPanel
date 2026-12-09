@@ -4,6 +4,7 @@ import { routerReachable, session } from './stores';
 const NULL_SESSION = '00000000000000000000000000000000';
 const SESSION_KEY = 'upanel-ubus-sid';
 const USER_KEY = 'upanel-ubus-user';
+const DEMO_OUT_KEY = 'upanel-demo-logged-out';
 
 let sid: string | null = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
 let rpcId = 1;
@@ -122,6 +123,7 @@ export async function listObjects(): Promise<Record<string, Record<string, unkno
 
 export async function login(username: string, password: string): Promise<string> {
   sid = NULL_SESSION;
+  if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(DEMO_OUT_KEY);
   const res = await call<any>('session', 'login', { username, password, timeout: 3600 }, { retries: 0 });
   if (!res?.ubus_rpc_session) throw new UbusError(6, 'Authentication failed');
   const uname = String(res.data?.username || username);
@@ -130,6 +132,9 @@ export async function login(username: string, password: string): Promise<string>
 }
 
 export async function logout(): Promise<void> {
+  if (MOCK_ENABLED && typeof sessionStorage !== 'undefined') {
+    sessionStorage.setItem(DEMO_OUT_KEY, '1');
+  }
   try {
     if (sid && sid !== NULL_SESSION) {
       await call('session', 'destroy', {}, { retries: 0 });
@@ -140,6 +145,9 @@ export async function logout(): Promise<void> {
 
 export async function restoreSession(): Promise<string | null> {
   if (MOCK_ENABLED) {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DEMO_OUT_KEY) === '1') {
+      return null;
+    }
     const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(USER_KEY) : null;
     if (saved) {
       sid = 'mocksession0000000000000000000000';

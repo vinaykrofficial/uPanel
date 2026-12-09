@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { login } from '../lib/ubus';
+  import { isMockMode, login } from '../lib/ubus';
   import { toast } from '../lib/toast';
 
   let username = 'root';
@@ -42,8 +42,13 @@
       <input id="u-pass" type="password" bind:value={password} placeholder="Router root password" autocomplete="current-password" />
     </div>
     <button type="submit" class="btn primary" style="width:100%" disabled={loading}>
-      {loading ? 'Signing in…' : 'Sign in via OpenWrt ubus'}
+      {loading ? 'Signing in…' : isMockMode() ? 'Sign in to Live Demo' : 'Sign in via OpenWrt ubus'}
     </button>
+    {#if isMockMode()}
+      <div class="banner info" style="margin:12px 0 0;padding:8px 10px;font-size:12px">
+        Demo mode: enter any username/password (or leave blank) to sign back in.
+      </div>
+    {/if}
     <p class="dim" style="margin:12px 0 0;font-size:12px;text-align:center">
       Runs safely alongside LuCI (<code>/cgi-bin/luci</code>) with anti-lockout rollback.
     </p>

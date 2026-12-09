@@ -139,9 +139,15 @@
       <span style="text-transform:capitalize">{$theme}</span>
     </button>
 
-    {#if !isMockMode()}
-      <button type="button" class="tbtn" on:click={logout}>Sign Out</button>
-    {/if}
+    <button
+      type="button"
+      class="tbtn"
+      title="Sign out of uPanel"
+      on:click={logout}
+    >
+      <Icon name="logout" size={15} />
+      <span>Logout</span>
+    </button>
   </header>
 
   <aside bind:this={sidebarEl} class="sidebar" class:open={sidebarOpen}>
