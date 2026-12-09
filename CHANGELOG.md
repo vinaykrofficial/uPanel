@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.2] — 2026-12-09
+
+### Added
+- **Modern UniFi OS Login Page (`Login.svelte`):** Redesigned sign-in screen with frosted-glass card, glowing UniFi-inspired ring emblem, ambient mesh/signal-ring backdrop, JIDU AX6000 console pill, Classic LuCI link, Dark/Light theme switcher, show/hide password eye toggle, quick demo key fill, and capability strip.
+- **Top-Bar Logout & Demo Session Persistence:** Always-visible `Logout` button in the Shell top bar (`Shell.svelte`) paired with `sessionStorage` sign-out/re-login persistence in Interactive Demo mode (`ubus.ts`).
+
 ## [1.0.1] — 2026-12-09
 
 ### Added

@@ -176,7 +176,7 @@
     {/each}
 
     <div class="nav-foot">
-      <div><b>uPanel v1.0.0</b> · JIDU Edition</div>
+      <div><b>uPanel v1.0.2</b> · JIDU Edition</div>
       <div>Flux ubus safety · Lookout telemetry</div>
       <div>Full OpenWrt LuCI parity</div>
     </div>

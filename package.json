@@ -1,6 +1,6 @@
 {
   "name": "upanel",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "uPanel for JIDU Routers — UniFi-inspired OpenWrt Web UI with Flux safety, Lookout JIDU telemetry, and full LuCI parity",

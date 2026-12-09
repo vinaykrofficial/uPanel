@@ -407,7 +407,7 @@ export const MOCK_SERVICES: Record<string, { start: number; running: boolean; en
 };
 
 export const MOCK_PACKAGES = [
-  { name: 'upanel-full', version: '1.0.0-r1', installed: true, size: '284 KB', desc: 'uPanel UniFi-inspired Router UI + HTTPS + Telemetry' },
+  { name: 'upanel-full', version: '1.0.2-r1', installed: true, size: '284 KB', desc: 'uPanel UniFi-inspired Router UI + HTTPS + Telemetry' },
   { name: 'adguardhome', version: '0.107.56-r1', installed: true, size: '11.4 MB', desc: 'Network-wide ads & trackers blocking DNS server' },
   { name: 'sqm-scripts', version: '1.6.0-r1', installed: true, size: '24 KB', desc: 'Smart Queue Management (CAKE / fq_codel)' },
   { name: 'wireguard-tools', version: '1.0.20250521', installed: true, size: '68 KB', desc: 'Fast, modern, secure VPN tunnel utilities' },
