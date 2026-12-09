@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { uciGet, uciSet, uciAdd, uciDelete } from '../lib/ubus';
   import { refreshChanges } from '../lib/unsaved';
-  import { trafficSeries, clientsStore } from '../lib/telemetry';
+  import { clientsStore, ifaceRates, wanMeta } from '../lib/telemetry';
   import { formatBytes, formatMbps } from '../lib/validate';
   import { toast } from '../lib/toast';
   import Help from '../components/Help.svelte';
@@ -25,7 +25,6 @@
   onMount(load);
 
   $: wgPeers = Object.entries(net).filter(([, v]) => v?.['.type'] === 'wireguard_wg0');
-  $: latest = $trafficSeries[$trafficSeries.length - 1];
 
   async function saveSqm() {
     await uciSet('sqm', 'wan', sqm);
@@ -53,21 +52,42 @@
 {#if tab === 'monitor'}
   <div class="stack">
     <div class="grid-3">
-      <div class="kpi"><div class="k-lbl">WAN Download</div><div class="k-val accent">↓ {latest?.rx ?? 64} Mbps</div><div class="k-sub">eth/wan · 1s HiDPI sampling</div></div>
-      <div class="kpi"><div class="k-lbl">WAN Upload</div><div class="k-val" style="color:var(--purple)">↑ {latest?.tx ?? 14} Mbps</div><div class="k-sub">CAKE SQM shaped</div></div>
-      <div class="kpi"><div class="k-lbl">WAN RTT Latency</div><div class="k-val good">{latest?.lat ?? 7.3} ms</div><div class="k-sub">Zero bufferbloat</div></div>
+      <div class="kpi">
+        <div class="k-lbl">WAN Download</div>
+        <div class="k-val accent">↓ {formatMbps($wanMeta.rxBps)}</div>
+        <div class="k-sub">{$wanMeta.device} · Total {formatBytes($wanMeta.rxBytes)}</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">WAN Upload</div>
+        <div class="k-val" style="color:var(--purple)">↑ {formatMbps($wanMeta.txBps)}</div>
+        <div class="k-sub">{$wanMeta.ifName} ({$wanMeta.proto.toUpperCase()}) · Total {formatBytes($wanMeta.txBytes)}</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">WAN RTT Latency</div>
+        <div class="k-val good">{$wanMeta.latMs != null ? `${$wanMeta.latMs} ms` : '—'}</div>
+        <div class="k-sub">GW {$wanMeta.gateway} · 1s kernel sampling</div>
+      </div>
     </div>
     <div class="panel">
       <div class="panel-h"><h2>Live 1-Second Interface Throughput</h2></div>
       <div class="tbl-wrap">
         <table class="tbl">
-          <thead><tr><th>Interface</th><th>Role</th><th>Link</th><th>Live Rate</th></tr></thead>
+          <thead><tr><th>Interface</th><th>Role</th><th>Link</th><th>Live Rate (RX / TX)</th><th>Total Volume</th></tr></thead>
           <tbody>
-            <tr><td class="mono"><b>wan</b></td><td>Internet Fiber</td><td>1000 Mbps Full</td><td class="mono accent">↓ {latest?.rx ?? 64} / ↑ {latest?.tx ?? 14} Mbps</td></tr>
-            <tr><td class="mono"><b>br-lan</b></td><td>LAN Bridge (4 ports)</td><td>2500 Mbps</td><td class="mono">↓ {latest?.rx ?? 64} / ↑ {latest?.tx ?? 14} Mbps</td></tr>
-            <tr><td class="mono"><b>phy0-ap0</b></td><td>5 GHz HE160</td><td>2401 Mbps</td><td class="mono">↓ 48.2 / ↑ 8.4 Mbps</td></tr>
-            <tr><td class="mono"><b>phy1-ap0</b></td><td>2.4 GHz HE40</td><td>573 Mbps</td><td class="mono">↓ 1.4 / ↑ 0.3 Mbps</td></tr>
-            <tr><td class="mono"><b>wg0</b></td><td>WireGuard VPN</td><td>Tunnel</td><td class="mono">↓ 2.1 / ↑ 1.8 Mbps</td></tr>
+            {#if $ifaceRates.length === 0}
+              <tr><td colspan="5" class="muted" style="text-align:center;padding:18px">Sampling interface counters from OpenWrt ubus…</td></tr>
+            {:else}
+              {#each $ifaceRates as iface}
+                {@const isWan = iface.name === $wanMeta.device || iface.name === $wanMeta.ifName}
+                <tr>
+                  <td class="mono"><b>{iface.name}</b></td>
+                  <td>{iface.role}</td>
+                  <td><span class="tag {iface.up ? 'good' : 'crit'}">{iface.link}</span></td>
+                  <td class="mono {isWan ? 'accent' : ''}">↓ {formatMbps(iface.rxBps)} / ↑ {formatMbps(iface.txBps)}</td>
+                  <td class="mono muted">{formatBytes(iface.rxBytes)} / {formatBytes(iface.txBytes)}</td>
+                </tr>
+              {/each}
+            {/if}
           </tbody>
         </table>
       </div>

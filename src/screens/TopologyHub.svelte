@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { clientsStore } from '../lib/telemetry';
+  import { clientsStore, wanMeta, type WanMeta } from '../lib/telemetry';
   import type { MockClient } from '../lib/mockUbus';
   import { drawerDeviceMac, go } from '../lib/stores';
   import { call } from '../lib/ubus';
@@ -166,7 +166,7 @@
     action?: 'wan' | 'router' | 'wifi';
   }
 
-  function computeLayout(cw: number, clients: MockClient[]) {
+  function computeLayout(cw: number, clients: MockClient[], meta: WanMeta) {
     const NH = 46;
     const G = 16;
     const RG = 12;
@@ -300,7 +300,11 @@
       return top + BUS + Math.ceil(n / cols) * (NH + RG);
     };
 
-    const wanTotal = clients.reduce((s, d) => s + (d.blocked ? 0 : d.downBps + d.upBps), 0);
+    const wanTotal = meta.rxBps + meta.txBps > 0
+      ? meta.rxBps + meta.txBps
+      : clients.reduce((s, d) => s + (d.blocked ? 0 : d.downBps + d.upBps), 0);
+    const wanTitle = meta.label === 'Excitel' ? 'Excitel Fiber' : `WAN (${meta.device})`;
+    const wanSub = meta.latMs != null ? `${meta.ip} · ${meta.latMs} ms` : `${meta.ip} · ${meta.proto.toUpperCase()}`;
     const GAP = 18;
     const unit = NW + G;
     const maxCols = Math.floor((cw - G / 2 - GAP * Math.max(0, groups.length - 1)) / unit);
@@ -326,8 +330,8 @@
         x: cx - TW / 2,
         y: 2,
         w: TW,
-        label: 'Excitel Fiber',
-        sub: '203.0.113.47 · 7.3 ms',
+        label: wanTitle,
+        sub: wanSub,
         icon: 'globe',
         sen: true,
         action: 'wan'
@@ -372,8 +376,8 @@
         x: 0,
         y: 2,
         w: NW,
-        label: 'Excitel Fiber',
-        sub: '203.0.113.47 · 7.3 ms',
+        label: wanTitle,
+        sub: wanSub,
         icon: 'globe',
         sen: true,
         action: 'wan'
@@ -420,7 +424,7 @@
     };
   }
 
-  $: layout = computeLayout(boxWidth, $clientsStore);
+  $: layout = computeLayout(boxWidth, $clientsStore, $wanMeta);
 
   function handleNodeClick(n: TopoNode) {
     if (n.mac) {

@@ -6,7 +6,8 @@
   } from '../lib/stores';
   import { NAV_GROUPS, CATEGORIES } from '../lib/nav';
   import { isMockMode, logout } from '../lib/ubus';
-  import { startTelemetryTicker, trafficSeries } from '../lib/telemetry';
+  import { startTelemetryTicker, wanMeta } from '../lib/telemetry';
+  import { formatMbps } from '../lib/validate';
   import { stagedList } from '../lib/unsaved';
   import { attachSegGliders, syncNavGlider } from '../lib/uiMotion';
   import Icon from './Icon.svelte';
@@ -44,7 +45,6 @@
   $: cat = CATEGORIES[$route] ?? CATEGORIES.dashboard;
   $: activeTabObj = cat.tabs.find((t) => t.id === $routeTab) ?? cat.tabs[0];
   $: activeLoader = loaders[cat.id] ?? loaders.dashboard;
-  $: latestSample = $trafficSeries[$trafficSeries.length - 1];
 
   $: if (navReady && cat.id) {
     tick().then(() => syncNavGlider(sidebarEl, navGliderEl));
@@ -99,8 +99,8 @@
 
     <div class="top-spacer"></div>
 
-    <span class="pill up" title="Live WAN ISP & Latency">
-      Excitel · {latestSample?.lat ?? 7.3} ms · ↓ {latestSample?.rx ?? 64} Mbps
+    <span class="pill" class:up={$wanMeta.up} class:down={!$wanMeta.up} title="Live WAN Throughput & Latency (1s kernel counter sampling)">
+      {$wanMeta.label}{#if $wanMeta.latMs != null} · {$wanMeta.latMs} ms{/if} · ↓ {formatMbps($wanMeta.rxBps)} · ↑ {formatMbps($wanMeta.txBps)}
     </span>
 
     {#if isMockMode()}

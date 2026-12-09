@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    clientsStore, trafficSeries, GEO_COUNTRIES, GEO_ORGS, OUTAGES_30D
+    clientsStore, trafficSeries, wanMeta, GEO_COUNTRIES, GEO_ORGS, OUTAGES_30D
   } from '../lib/telemetry';
-  import { call, uciGet, uciSet } from '../lib/ubus';
+  import { call, isMockMode, uciGet, uciSet } from '../lib/ubus';
   import { refreshChanges } from '../lib/unsaved';
   import { drawerDeviceMac, go } from '../lib/stores';
   import { formatBytes, formatDuration, formatMbps } from '../lib/validate';
@@ -68,8 +68,6 @@
 
   onMount(load);
 
-  $: totalDown = $clientsStore.reduce((a, c) => a + c.downBps, 0);
-  $: totalUp = $clientsStore.reduce((a, c) => a + c.upBps, 0);
   $: onlineCount = $clientsStore.filter((c) => !c.blocked).length;
   $: memTotal = sysInfo?.memory?.total || 1073741824;
   $: memAvail = sysInfo?.memory?.available || 671088640;
@@ -109,16 +107,16 @@
 
   $: rxPoints = (() => {
     const pts = $trafficSeries;
-    const maxV = Math.max(100, ...pts.map((p) => (chartMode === 'connections' ? p.lat * 20 : p.rx * (chartMode === 'wifi' ? 0.85 : 1))));
+    const maxV = Math.max(5, ...pts.map((p) => (chartMode === 'connections' ? (p.lat ?? 0) * 10 : Math.max(p.rx, p.tx))));
     return pts.map((p, i) => {
-      const val = chartMode === 'connections' ? p.lat * 20 : p.rx * (chartMode === 'wifi' ? 0.82 : 1);
+      const val = chartMode === 'connections' ? (p.lat ?? 0) * 10 : p.rx * (chartMode === 'wifi' ? 0.82 : 1);
       return `${(i / Math.max(1, pts.length - 1)) * 600},${120 - (val / maxV) * 104}`;
     }).join(' ');
   })();
   $: rxArea = `0,120 ${rxPoints} 600,120`;
   $: txPoints = (() => {
     const pts = $trafficSeries;
-    const maxV = Math.max(100, ...pts.map((p) => p.rx));
+    const maxV = Math.max(5, ...pts.map((p) => Math.max(p.rx, p.tx)));
     return pts.map((p, i) => `${(i / Math.max(1, pts.length - 1)) * 600},${120 - (p.tx / maxV) * 104}`).join(' ');
   })();
 
@@ -162,9 +160,15 @@
   <div class="stack">
     <!-- Lookout Live Ping Pills Bar -->
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <span class="tag good">ISP: Excitel Fiber (2.5 ms)</span>
-      <span class="tag accent">Cloudflare 1.1.1.1: 4.0 ms</span>
-      <span class="tag accent">Google 8.8.8.8: 2.8 ms</span>
+      {#if isMockMode()}
+        <span class="tag good">ISP: Excitel Fiber (2.5 ms)</span>
+        <span class="tag accent">Cloudflare 1.1.1.1: 4.0 ms</span>
+        <span class="tag accent">Google 8.8.8.8: 2.8 ms</span>
+      {:else}
+        <span class="tag {$wanMeta.up ? 'good' : 'crit'}">WAN: {$wanMeta.device} ({$wanMeta.up ? 'Online' : 'Offline'})</span>
+        <span class="tag accent">RTT: {$wanMeta.latMs != null ? `${$wanMeta.latMs} ms` : '—'}</span>
+        <span class="tag mono">GW: {$wanMeta.gateway}</span>
+      {/if}
       <span class="tag">CAKE SQM: A+ Bufferbloat</span>
       <a href="https://speed.cloudflare.com/" target="_blank" rel="noreferrer" class="btn sm ghost" style="margin-left:auto">Speed test ↗</a>
     </div>
@@ -174,10 +178,12 @@
       <button type="button" class="hcard" on:click={() => go('network', 'wan')}>
         <div class="hcard-top">
           <span class="hcard-ic"><Icon name="network" size={19} /></span>
-          <span class="tag good">Online · 7.3 ms</span>
+          <span class="tag {$wanMeta.up ? 'good' : 'crit'}">
+            {$wanMeta.up ? ($wanMeta.latMs != null ? `Online · ${$wanMeta.latMs} ms` : 'Online') : 'Offline'}
+          </span>
         </div>
         <div class="hcard-title">Internet (WAN)</div>
-        <div class="hcard-sub mono sen">203.0.113.47 · Excitel Fiber (DHCP)</div>
+        <div class="hcard-sub mono sen">{$wanMeta.ip} · {$wanMeta.ifName} ({$wanMeta.proto.toUpperCase()})</div>
       </button>
 
       <button type="button" class="hcard" on:click={() => go('wifi', 'ssids')}>
@@ -198,13 +204,13 @@
         <div class="hcard-sub">{$clientsStore.filter((c) => c.wired).length} wired · {wifiClients.length} wireless · Path trace &amp; .pcap</div>
       </button>
 
-      <button type="button" class="hcard" on:click={() => go('traffic', 'qos')}>
+      <button type="button" class="hcard" on:click={() => go('traffic', 'monitor')}>
         <div class="hcard-top">
           <span class="hcard-ic"><Icon name="qos" size={19} /></span>
-          <span class="muted mono" style="font-size:12px">↓ {formatMbps(totalDown)}</span>
+          <span class="muted mono" style="font-size:12px">↓ {formatMbps($wanMeta.rxBps)}</span>
         </div>
         <div class="hcard-title">Throughput &amp; SQM</div>
-        <div class="hcard-sub">↑ {formatMbps(totalUp)} upload · CAKE SQM active</div>
+        <div class="hcard-sub">↑ {formatMbps($wanMeta.txBps)} upload · {$wanMeta.device}</div>
       </button>
 
       <button type="button" class="hcard" on:click={() => go('security', 'adguard')}>
@@ -330,7 +336,7 @@
               <button type="button" class="btn sm" class:primary={showDown} on:click={() => (showDown = !showDown)}>↓ Download</button>
               <button type="button" class="btn sm" class:primary={showUp} on:click={() => (showUp = !showUp)}>↑ Upload</button>
             </div>
-            <span class="muted">{chartMode.toUpperCase()} · {timeframe} · {conntrackCount} conns</span>
+            <span class="muted">{chartMode.toUpperCase()} · ↓ {formatMbps($wanMeta.rxBps)} / ↑ {formatMbps($wanMeta.txBps)} · {conntrackCount} conns</span>
           </div>
         </div>
       </div>

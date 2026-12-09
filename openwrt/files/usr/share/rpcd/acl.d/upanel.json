@@ -31,6 +31,7 @@
         "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
         "/proc/sys/net/netfilter/nf_conntrack_max": ["read"],
         "/sys/class/thermal/thermal_zone0/temp": ["read"],
+        "/sys/class/net/*": ["read"],
         "/etc/apk/repositories": ["read"]
       }
     },

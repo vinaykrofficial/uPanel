@@ -448,6 +448,59 @@ export function getMockFiles() {
   return MOCK_FILES;
 }
 
+const MOCK_IFACE_STATS: Record<string, { rx: number; tx: number }> = {
+  'br-lan': { rx: 284_900_120_000, tx: 412_880_450_000 },
+  wan: { rx: 392_100_000_000, tx: 61_400_000_000 },
+  lan1: { rx: 98_400_000_000, tx: 142_000_000_000 },
+  lan2: { rx: 14_320_000_000, tx: 84_210_000_000 },
+  lan3: { rx: 4_100_000_000, tx: 64_000_000_000 },
+  lan4: { rx: 12_300_000_000, tx: 43_600_000_000 },
+  'phy0-ap0': { rx: 18_100_000_000, tx: 112_400_000_000 },
+  'phy1-ap0': { rx: 2_400_000_000, tx: 8_900_000_000 },
+  wg0: { rx: 6_200_000_000, tx: 5_100_000_000 }
+};
+
+export function advanceMockCounters(dtSec: number, clients: MockClient[]) {
+  if (dtSec <= 0) return;
+  let wanDown = 0;
+  let wanUp = 0;
+  let ap5Down = 0;
+  let ap5Up = 0;
+  let ap24Down = 0;
+  let ap24Up = 0;
+
+  for (const c of clients) {
+    if (c.blocked) continue;
+    wanDown += c.downBps;
+    wanUp += c.upBps;
+    if (!c.wired && c.band === '5') {
+      ap5Down += c.downBps;
+      ap5Up += c.upBps;
+    } else if (!c.wired && c.band === '2.4') {
+      ap24Down += c.downBps;
+      ap24Up += c.upBps;
+    }
+    if (c.wired && c.port) {
+      const pKey = c.port.split(' ')[0];
+      if (MOCK_IFACE_STATS[pKey]) {
+        MOCK_IFACE_STATS[pKey].tx += Math.round((c.downBps / 8) * dtSec);
+        MOCK_IFACE_STATS[pKey].rx += Math.round((c.upBps / 8) * dtSec);
+      }
+    }
+  }
+
+  MOCK_IFACE_STATS.wan.rx += Math.round((wanDown / 8) * dtSec);
+  MOCK_IFACE_STATS.wan.tx += Math.round((wanUp / 8) * dtSec);
+  MOCK_IFACE_STATS['br-lan'].tx += Math.round((wanDown / 8) * dtSec);
+  MOCK_IFACE_STATS['br-lan'].rx += Math.round((wanUp / 8) * dtSec);
+  MOCK_IFACE_STATS['phy0-ap0'].tx += Math.round((ap5Down / 8) * dtSec);
+  MOCK_IFACE_STATS['phy0-ap0'].rx += Math.round((ap5Up / 8) * dtSec);
+  MOCK_IFACE_STATS['phy1-ap0'].tx += Math.round((ap24Down / 8) * dtSec);
+  MOCK_IFACE_STATS['phy1-ap0'].rx += Math.round((ap24Up / 8) * dtSec);
+  MOCK_IFACE_STATS.wg0.rx += Math.round(((wanDown * 0.03) / 8) * dtSec);
+  MOCK_IFACE_STATS.wg0.tx += Math.round(((wanUp * 0.06) / 8) * dtSec);
+}
+
 export function mockCall(object: string, method: string, params: Record<string, unknown>): unknown {
   if (object === '__list__') {
     return {
@@ -646,16 +699,19 @@ export function mockCall(object: string, method: string, params: Record<string, 
         'br-lan': {
           up: true, type: 'bridge', macaddr: '94:83:c4:64:11:01', mtu: 1500, speed: '2500F',
           'bridge-members': ['lan1', 'lan2', 'lan3', 'lan4'],
-          statistics: { rx_bytes: 284_900_120_000, tx_bytes: 412_880_450_000, rx_packets: 214000000, tx_packets: 298000000 }
+          statistics: { rx_bytes: MOCK_IFACE_STATS['br-lan'].rx, tx_bytes: MOCK_IFACE_STATS['br-lan'].tx, rx_packets: 214000000, tx_packets: 298000000 }
         },
         wan: {
           up: true, type: 'Network device', macaddr: '94:83:c4:64:11:02', mtu: 1500, speed: '1000F', link: true,
-          statistics: { rx_bytes: 392_100_000_000, tx_bytes: 61_400_000_000, rx_packets: 281000000, tx_packets: 94000000 }
+          statistics: { rx_bytes: MOCK_IFACE_STATS.wan.rx, tx_bytes: MOCK_IFACE_STATS.wan.tx, rx_packets: 281000000, tx_packets: 94000000 }
         },
-        lan1: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:03', statistics: { rx_bytes: 98_400_000_000, tx_bytes: 142_000_000_000 } },
-        lan2: { up: true, link: true, speed: '2500F', macaddr: '94:83:c4:64:11:04', statistics: { rx_bytes: 14_320_000_000, tx_bytes: 84_210_000_000 } },
-        lan3: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:05', statistics: { rx_bytes: 4_100_000_000, tx_bytes: 64_000_000_000 } },
-        lan4: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:06', statistics: { rx_bytes: 12_300_000_000, tx_bytes: 43_600_000_000 } }
+        lan1: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:03', statistics: { rx_bytes: MOCK_IFACE_STATS.lan1.rx, tx_bytes: MOCK_IFACE_STATS.lan1.tx } },
+        lan2: { up: true, link: true, speed: '2500F', macaddr: '94:83:c4:64:11:04', statistics: { rx_bytes: MOCK_IFACE_STATS.lan2.rx, tx_bytes: MOCK_IFACE_STATS.lan2.tx } },
+        lan3: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:05', statistics: { rx_bytes: MOCK_IFACE_STATS.lan3.rx, tx_bytes: MOCK_IFACE_STATS.lan3.tx } },
+        lan4: { up: true, link: true, speed: '1000F', macaddr: '94:83:c4:64:11:06', statistics: { rx_bytes: MOCK_IFACE_STATS.lan4.rx, tx_bytes: MOCK_IFACE_STATS.lan4.tx } },
+        'phy0-ap0': { up: true, link: true, speed: '2401M', macaddr: '94:83:c4:64:11:10', statistics: { rx_bytes: MOCK_IFACE_STATS['phy0-ap0'].rx, tx_bytes: MOCK_IFACE_STATS['phy0-ap0'].tx } },
+        'phy1-ap0': { up: true, link: true, speed: '573M', macaddr: '94:83:c4:64:11:20', statistics: { rx_bytes: MOCK_IFACE_STATS['phy1-ap0'].rx, tx_bytes: MOCK_IFACE_STATS['phy1-ap0'].tx } },
+        wg0: { up: true, link: true, speed: 'Tunnel', statistics: { rx_bytes: MOCK_IFACE_STATS.wg0.rx, tx_bytes: MOCK_IFACE_STATS.wg0.tx } }
       };
 
     case 'network.wireless.status':
