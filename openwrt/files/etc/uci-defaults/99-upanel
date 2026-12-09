@@ -1,5 +1,5 @@
 #!/bin/sh
-# Idempotent uPanel OpenWrt initialization script (runs alongside LuCI without modifying it)
+# Idempotent uPanel OpenWrt initialization script (runs alongside LuCI without modifying it).
 uci -q get upanel.main >/dev/null || {
   touch /etc/config/upanel
   uci set upanel.main=upanel
@@ -7,5 +7,14 @@ uci -q get upanel.main >/dev/null || {
   uci set upanel.main.night_mode='0'
   uci commit upanel
 }
+
+# Ensure uhttpd exposes /ubus JSON-RPC endpoint required by uPanel
+uci -q set uhttpd.main.ubus_prefix='/ubus'
+uci -q commit uhttpd
+/etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+
+# Bust browser 304 ETag cache across package upgrades
+touch /www/upanel/index.html 2>/dev/null || true
+
 /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 exit 0

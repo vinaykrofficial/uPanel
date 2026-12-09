@@ -1,0 +1,247 @@
+name: Release OpenWrt .apk Packages & Demo
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test & build SPA
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+  build:
+    name: Build OpenWrt .apk (25.12.6) & tarball
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determine package version
+        id: ver
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(node -e "console.log(require('./package.json').version)")"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building uPanel ${VERSION}"
+
+      - name: Build production router SPA
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: npm run build
+
+      - name: Assemble OpenWrt SDK feed & tarball
+        run: |
+          set -eux
+          VER="${{ steps.ver.outputs.version }}"
+          rm -rf feed stage
+          mkdir -p feed/upanel/files/www/upanel feed/upanel/files/usr/share/upanel
+          cp openwrt/Makefile feed/upanel/Makefile
+          cp -r openwrt/files/* feed/upanel/files/
+          cp -r openwrt/files-full feed/upanel/files-full
+          cp -r dist/. feed/upanel/files/www/upanel/
+          cp uninstall.sh feed/upanel/files/usr/share/upanel/uninstall.sh
+          chmod 755 feed/upanel/files/usr/share/upanel/uninstall.sh
+          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${VER}/" feed/upanel/Makefile
+
+          mkdir -p out/tarball
+          mkdir -p stage/www/upanel stage/usr/share/rpcd/acl.d stage/usr/share/upanel stage/etc/uci-defaults
+          cp -r dist/. stage/www/upanel/
+          cp openwrt/files/usr/share/rpcd/acl.d/upanel.json stage/usr/share/rpcd/acl.d/
+          cp openwrt/files/etc/uci-defaults/99-upanel stage/etc/uci-defaults/
+          cp uninstall.sh stage/usr/share/upanel/uninstall.sh
+          chmod 755 stage/usr/share/upanel/uninstall.sh
+          tar -czf "out/tarball/upanel-v${VER}-openwrt.tar.gz" -C stage .
+
+      - name: Build .apk packages via OpenWrt 25.12.6 SDK
+        env:
+          SDK_IMAGE: ghcr.io/openwrt/sdk:x86_64-25.12.6
+          PRIVATE_KEY: ${{ secrets.APK_KEY }}
+        run: |
+          set -eux
+          chmod -R a+rX feed
+          rm -rf bin
+          mkdir -p bin
+          chmod 777 bin
+
+          docker run --rm -i \
+            --ulimit nofile=1024:1048576 \
+            -e FILE_HOST=downloads.openwrt.org \
+            -e PRIVATE_KEY \
+            -v "${{ github.workspace }}/feed:/feed:ro" \
+            -v "${{ github.workspace }}/bin:/out" \
+            "$SDK_IMAGE" bash -s <<'EOF'
+          set -eux
+          cd /builder
+
+          cat >/tmp/wgetrc <<'WGETEOF'
+          connect_timeout = 15
+          read_timeout = 30
+          tries = 3
+          WGETEOF
+          export WGETRC=/tmp/wgetrc
+
+          if [ ! -d ./scripts ] && [ -x ./setup.sh ]; then
+            sed 's|mirror-03\.infra\.openwrt\.org|downloads.openwrt.org|g' ./setup.sh >/tmp/setup.sh
+            bash /tmp/setup.sh
+          fi
+
+          if [ -n "${PRIVATE_KEY:-}" ]; then
+            (umask 077; printf '%s\n' "$PRIVATE_KEY" | tr -d '\r' >/builder/private-key.pem)
+          else
+            (umask 077; openssl ecparam -name prime256v1 -genkey -noout -out /builder/private-key.pem)
+          fi
+          openssl ec -in /builder/private-key.pem -pubout -out /builder/public-key.pem
+
+          echo "src-link upanel /feed" >> feeds.conf.default
+          ./scripts/feeds update upanel
+          ./scripts/feeds install -p upanel -a
+
+          make defconfig
+          if ! grep -q '^CONFIG_SIGNED_PACKAGES=y' .config; then
+            sed -i '/CONFIG_SIGNED_PACKAGES/d' .config
+            echo 'CONFIG_SIGNED_PACKAGES=y' >> .config
+            make defconfig
+          fi
+
+          make package/upanel/compile V=s
+          make package/index V=s
+
+          rm -rf /out/packages
+          cp -r bin/packages /out/packages
+          cp /builder/public-key.pem /out/upanel.pem
+          chmod -R a+rX /out
+          EOF
+
+      - name: Collect .apk packages and feed
+        run: |
+          set -eux
+          mkdir -p out/apk/pkgs out/apk/feed out/keys
+          FEED_DIR="$(find bin/packages -type d -name upanel | head -n1)"
+          [ -n "$FEED_DIR" ] || { echo "::error::upanel feed dir not found"; exit 1; }
+          cp -r "$FEED_DIR"/. out/apk/feed/
+          find "$FEED_DIR" -type f -name 'upanel*.apk' -exec cp -v {} out/apk/pkgs/ \;
+          cp bin/upanel.pem out/keys/upanel.pem
+          [ -s out/apk/feed/packages.adb ] || { echo "::error::packages.adb missing"; exit 1; }
+          ls -la out/apk/pkgs out/tarball
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: upanel-packages
+          path: out
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+    steps:
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          name: upanel-packages
+          path: dist-packages
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-packages/apk/pkgs/*
+            dist-packages/tarball/*
+            dist-packages/keys/upanel.pem
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            ## uPanel ${{ github.ref_name }} for JIDU Routers
+
+            ### One-Line Direct Install (SSH on your router)
+
+            ```sh
+            curl -fsSL https://raw.githubusercontent.com/vinaykrofficial/uPanel/main/install.sh | sh
+            ```
+            *(Or using `wget` / GitHub Pages: `wget -qO- https://vinaykrofficial.github.io/uPanel/install.sh | sh`)*
+
+            ### Offline `.apk` Install (OpenWrt 25.12+ / Snapshot, `PKGARCH:=all`)
+
+            ```sh
+            apk add --allow-untrusted ./upanel-*.apk ./upanel-full-*.apk
+            ```
+
+            - **Core (`upanel-*.apk`):** Lightweight HTTP-only web UI at `/upanel/` (LuCI stays untouched at `/cgi-bin/luci`).
+            - **Full (`upanel-full-*.apk`):** Adds `rpcd-mod-iwinfo`, `rpcd-mod-rpcsys`, `etherwake`, `px5g` & HTTPS redirect.
+
+  pages:
+    name: Publish Demo, Signed apk Feed & Install Scripts to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:demo
+      - uses: actions/download-artifact@v4
+        with:
+          name: upanel-packages
+          path: dist-packages
+      - name: Assemble GitHub Pages site
+        run: |
+          set -eux
+          mkdir -p _site/apk _site/keys
+          cp -r dist-demo/. _site/
+          cp -r dist-packages/apk/feed/. _site/apk/
+          cp dist-packages/keys/upanel.pem _site/keys/upanel.pem
+          cp install.sh _site/install.sh
+          cp uninstall.sh _site/uninstall.sh
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

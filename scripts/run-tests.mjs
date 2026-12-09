@@ -35,10 +35,19 @@ for (const s of screens) {
   assert.ok(txt.includes('<LuciMap'), `Screen ${s} must include <LuciMap> verification breadcrumbs`);
 }
 
-// 4. Validate OpenWrt packaging & ACL JSON
+// 4. Validate OpenWrt packaging, ACL JSON & install/uninstall scripts
 const acl = JSON.parse(read('openwrt/files/usr/share/rpcd/acl.d/upanel.json'));
 assert.ok(acl.upanel?.read?.ubus?.uci, 'ACL must grant read uci');
 assert.ok(acl.upanel?.write?.ubus?.uci?.includes('apply'), 'ACL must allow uci apply');
 assert.ok(acl.upanel?.write?.ubus?.uci?.includes('confirm'), 'ACL must allow uci confirm');
+
+const mk = read('openwrt/Makefile');
+assert.ok(mk.includes('Package/upanel') && mk.includes('Package/upanel-full'), 'Makefile must define upanel and upanel-full');
+assert.ok(mk.includes('PKGARCH:=all'), 'Makefile must be architecture-independent (PKGARCH:=all)');
+
+const inst = read('install.sh');
+assert.ok(inst.includes('apk') && inst.includes('opkg'), 'install.sh must support both apk and opkg');
+const uninst = read('uninstall.sh');
+assert.ok(uninst.includes('/www/upanel'), 'uninstall.sh must remove /www/upanel');
 
 console.log('All uPanel verification tests passed (4/4 suites).');

@@ -26,6 +26,49 @@ Try the complete interactive UI right in your browser (all tabs, staged UCI diff
 
 ---
 
+## Install on JIDU / OpenWrt Routers
+
+LuCI stays completely untouched at `/cgi-bin/luci` while **uPanel** runs at `http(s)://<router-ip>/upanel/`.
+
+### One-line install (recommended — supports `apk` on OpenWrt 25.12+ & `opkg` on 22.03–24.10)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/vinaykrofficial/uPanel/main/install.sh | sh
+```
+
+*(Or with `wget` / `uclient-fetch`:)*
+
+```sh
+wget -qO- https://vinaykrofficial.github.io/uPanel/install.sh | sh
+```
+
+Optional flags: `-s -- --core` (HTTP-only minimal install) or `-s -- --tarball` (force direct tarball install).
+
+### Direct `.apk` install (OpenWrt 25.12+ / Snapshot, `PKGARCH:=all`)
+
+Download `upanel-*.apk` and `upanel-full-*.apk` from [**GitHub Releases**](https://github.com/vinaykrofficial/uPanel/releases/latest) and run:
+
+```sh
+apk add --allow-untrusted ./upanel-*.apk ./upanel-full-*.apk
+```
+
+### Signed `apk` feed install
+
+```sh
+mkdir -p /etc/apk/keys /etc/apk/repositories.d
+wget -O /etc/apk/keys/upanel.pem https://vinaykrofficial.github.io/uPanel/keys/upanel.pem
+echo 'https://vinaykrofficial.github.io/uPanel/apk/packages.adb' > /etc/apk/repositories.d/upanel.list
+apk update && apk add upanel-full
+```
+
+### Uninstall
+
+```sh
+/usr/share/upanel/uninstall.sh
+```
+
+---
+
 ## Local Development & Mock Preview
 
 ```sh

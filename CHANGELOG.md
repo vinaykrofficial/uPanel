@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] — 2026-12-09
+
+### Added
+- **Direct One-Line Installer (`install.sh`) & Uninstaller (`uninstall.sh`):** Auto-detects `apk` (OpenWrt 25.12+/Snapshot) and `opkg` (22.03–24.10), installs signed `.apk` packages or falls back seamlessly to the release tarball, ensures `uhttpd.main.ubus_prefix='/ubus'`, and leaves LuCI untouched.
+- **OpenWrt 25.12+ `.apk` Packages (`upanel` & `upanel-full`, `PKGARCH:=all`):** Automated OpenWrt 25.12.6 SDK build workflow (`.github/workflows/release.yml`) publishing signed `.apk` packages, `packages.adb` feed, `upanel.pem` public key, and tarball to GitHub Releases and GitHub Pages.
+
 ## [1.0.0] — 2026-12-09
 
 First stable release of **uPanel for JIDU Routers** (`Jidu AX6000 Model 6411` / Qualcomm IPQ9554 & MediaTek Filogic 830 on OpenWrt 25.12+).

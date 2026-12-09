@@ -1,0 +1,8 @@
+#!/bin/sh
+# Enable HTTPS redirect on uhttpd only if a TLS ustream library is installed.
+if [ -e /lib/libustream-ssl.so ] || [ -e /usr/lib/libustream-ssl.so ]; then
+  uci -q set uhttpd.main.redirect_https='1'
+  uci -q commit uhttpd
+  /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+fi
+exit 0
