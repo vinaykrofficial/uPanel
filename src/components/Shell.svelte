@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import {
     route, routeTab, go, theme, redact, routerReachable,
     httpWarnDismissed, commandPaletteOpen, type ThemeMode
@@ -8,7 +8,7 @@
   import { isMockMode, logout } from '../lib/ubus';
   import { startTelemetryTicker, trafficSeries } from '../lib/telemetry';
   import { stagedList } from '../lib/unsaved';
-  import { formatMbps } from '../lib/validate';
+  import { attachSegGliders, syncNavGlider } from '../lib/uiMotion';
   import Icon from './Icon.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import ChangesBar from './ChangesBar.svelte';
@@ -18,6 +18,11 @@
 
   let sidebarOpen = false;
   let ticker: ReturnType<typeof setInterval> | undefined;
+  let mainEl: HTMLElement | undefined;
+  let sidebarEl: HTMLElement | undefined;
+  let navGliderEl: HTMLElement | undefined;
+  let detachGliders: (() => void) | undefined;
+  let navReady = false;
 
   const isPlainHttp =
     typeof location !== 'undefined' &&
@@ -37,8 +42,13 @@
   };
 
   $: cat = CATEGORIES[$route] ?? CATEGORIES.dashboard;
+  $: activeTabObj = cat.tabs.find((t) => t.id === $routeTab) ?? cat.tabs[0];
   $: activeLoader = loaders[cat.id] ?? loaders.dashboard;
   $: latestSample = $trafficSeries[$trafficSeries.length - 1];
+
+  $: if (navReady && cat.id) {
+    tick().then(() => syncNavGlider(sidebarEl, navGliderEl));
+  }
 
   function cycleTheme() {
     const order: ThemeMode[] = ['light', 'dark', 'system'];
@@ -46,11 +56,17 @@
     theme.set(order[(idx + 1) % order.length]);
   }
 
-  onMount(() => {
+  onMount(async () => {
     ticker = startTelemetryTicker();
+    await tick();
+    if (mainEl) detachGliders = attachSegGliders(mainEl);
+    syncNavGlider(sidebarEl, navGliderEl, true);
+    sidebarEl?.classList.add('has-glider');
+    navReady = true;
   });
   onDestroy(() => {
     if (ticker) clearInterval(ticker);
+    detachGliders?.();
   });
 </script>
 
@@ -84,7 +100,7 @@
     <div class="top-spacer"></div>
 
     <span class="pill up" title="Live WAN ISP & Latency">
-      Excitel · {latestSample?.lat ?? 7.3} ms · ↓ {formatMbps((latestSample?.rx ?? 64) * 1e6)}
+      Excitel · {latestSample?.lat ?? 7.3} ms · ↓ {latestSample?.rx ?? 64} Mbps
     </span>
 
     {#if isMockMode()}
@@ -128,7 +144,8 @@
     {/if}
   </header>
 
-  <aside class="sidebar" class:open={sidebarOpen}>
+  <aside bind:this={sidebarEl} class="sidebar" class:open={sidebarOpen}>
+    <span bind:this={navGliderEl} class="nav-glider" aria-hidden="true"></span>
     {#each NAV_GROUPS as group}
       <div class="nav-section">
         <div class="nav-label">{group.label}</div>
@@ -159,7 +176,7 @@
     </div>
   </aside>
 
-  <main class="main">
+  <main bind:this={mainEl} class="main">
     {#if !$routerReachable}
       <div class="banner crit" role="alert">
         <Icon name="warn" size={17} />
@@ -180,35 +197,42 @@
 
     <div class="hub-header">
       <div>
+        <div class="breadcrumb">{cat.title} · {activeTabObj?.label}</div>
         <h1>{cat.title}</h1>
         <p>{cat.subtitle}</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="btn sm" on:click={() => go('system', 'wizard')}>Setup Wizard</button>
+        <button type="button" class="btn sm" on:click={() => go('system', 'diag')}>Diagnostics</button>
       </div>
     </div>
 
-    <nav class="hub-tabs-wrap" role="tablist" aria-label="{cat.title} tabs">
-      {#each cat.tabs as t}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={$routeTab === t.id}
-          class="hub-tab"
-          class:active={$routeTab === t.id}
-          on:click={() => go(cat.id, t.id)}
-        >
-          {t.label}
-          {#if t.badge}<span class="tag accent">{t.badge}</span>{/if}
-        </button>
-      {/each}
-    </nav>
+    <div class="hub-tabs-scroll">
+      <div class="hub-tabs-pill" role="tablist" aria-label="{cat.title} tabs">
+        {#each cat.tabs as t}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={$routeTab === t.id}
+            class="hub-tab"
+            class:active={$routeTab === t.id}
+            on:click={() => go(cat.id, t.id)}
+          >
+            {t.label}
+          </button>
+        {/each}
+      </div>
+    </div>
 
-    {#await activeLoader()}
-      <div class="panel"><div class="panel-b muted">Loading {cat.title}…</div></div>
-    {:then mod}
-      <svelte:component this={mod.default} tab={$routeTab} />
-    {/await}
+    {#key `${cat.id}:${$routeTab}`}
+      <div class="page-enter">
+        {#await activeLoader()}
+          <div class="panel"><div class="panel-b muted">Loading {cat.title}…</div></div>
+        {:then mod}
+          <svelte:component this={mod.default} tab={$routeTab} />
+        {/await}
+      </div>
+    {/key}
   </main>
 </div>
 

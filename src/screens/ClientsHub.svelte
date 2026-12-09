@@ -5,6 +5,7 @@
   import { uciAdd } from '../lib/ubus';
   import { refreshChanges } from '../lib/unsaved';
   import { toast } from '../lib/toast';
+  import Icon from '../components/Icon.svelte';
   import LuciMap from '../components/LuciMap.svelte';
 
   export let tab: string;
@@ -36,6 +37,14 @@
     return f.host.toLowerCase().includes(q) || f.dstIp.includes(q) || f.app.toLowerCase().includes(q);
   });
 
+  function signalBars(sig?: number): number {
+    if (sig == null) return 4;
+    if (sig >= -55) return 4;
+    if (sig >= -65) return 3;
+    if (sig >= -75) return 2;
+    return 1;
+  }
+
   async function makeStaticLease(c: typeof $clientsStore[number]) {
     await uciAdd('dhcp', 'host', undefined, {
       name: c.customName || c.host,
@@ -53,12 +62,12 @@
   <div class="stack">
     <div class="panel">
       <div class="panel-h">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <input
             type="text"
             bind:value={search}
-            placeholder="Filter by hostname, IP, MAC, vendor…"
-            style="width:260px;padding:6px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--bg)"
+            placeholder="Search hostname, IP, MAC, vendor…"
+            style="width:250px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"
           />
           <div class="seg">
             <button type="button" class:active={filter === 'all'} on:click={() => (filter = 'all')}>All ({$clientsStore.length})</button>
@@ -68,7 +77,7 @@
             <button type="button" class:active={filter === 'blocked'} on:click={() => (filter = 'blocked')}>Blocked</button>
           </div>
         </div>
-        <span class="sub">Click any row to open Lookout Inspector &amp; .pcap capture</span>
+        <span class="sub">Click any row for Path Trace, DNS &amp; .pcap</span>
       </div>
 
       <div class="tbl-wrap">
@@ -76,8 +85,9 @@
           <thead>
             <tr>
               <th>Client</th>
-              <th>IP / MAC</th>
-              <th>Link / Signal</th>
+              <th>IP Address</th>
+              <th>Link / Band</th>
+              <th>Signal</th>
               <th>Throughput</th>
               <th>Total Usage</th>
               <th>Uptime</th>
@@ -88,21 +98,32 @@
             {#each filteredClients as c}
               <tr style="cursor:pointer" on:click={() => drawerDeviceMac.set(c.mac)}>
                 <td>
-                  <b>{c.customName || c.host}</b>
-                  {#if c.isYou}<span class="tag purple" style="margin-left:5px">You</span>{/if}
-                  {#if c.blocked}<span class="tag crit" style="margin-left:5px">Blocked</span>{/if}
-                  <div class="muted" style="font-size:11.5px">{c.vendor} · {c.apps.slice(0, 2).map((a) => a[0]).join(', ')}</div>
+                  <div class="cname">
+                    <span class="mi"><Icon name={c.kind} size={17} /></span>
+                    <div>
+                      <b>{c.customName || c.host}</b>
+                      {#if c.isYou}<span class="tag purple" style="margin-left:5px">You</span>{/if}
+                      {#if c.blocked}<span class="tag crit" style="margin-left:5px">Blocked</span>{/if}
+                      <small class="mono sen">{c.mac} · {c.vendor}</small>
+                    </div>
+                  </div>
                 </td>
-                <td class="mono sen">{c.ip}<br><span class="dim">{c.mac}</span></td>
+                <td class="mono sen">{c.ip}</td>
                 <td>
                   {#if c.wired}
-                    <span class="tag good">{c.port}</span>
+                    <span class="bandchip bwired">{c.port}</span>
                   {:else}
-                    <span class="tag accent">{c.band} GHz · {c.sig} dBm</span>
-                    <div class="dim" style="font-size:11px">{c.linkTx} Mbps PHY</div>
+                    <span class="bandchip {c.band === '5' ? 'b5' : 'b24'}">{c.band} GHz · {c.sig} dBm</span>
                   {/if}
                 </td>
-                <td class="mono">↓ {formatMbps(c.downBps)}<br>↑ {formatMbps(c.upBps)}</td>
+                <td>
+                  <span class="sig">
+                    {#each [1, 2, 3, 4] as b}
+                      <i class:on={b <= signalBars(c.sig)} style="height:{b * 3 + 2}px"></i>
+                    {/each}
+                  </span>
+                </td>
+                <td class="mono">↓ {formatMbps(c.downBps)}<br><span class="muted">↑ {formatMbps(c.upBps)}</span></td>
                 <td>{formatBytes(c.rxBytes + c.txBytes)}</td>
                 <td>{formatDuration(c.uptimeSec)}</td>
                 <td on:click|stopPropagation>
@@ -128,12 +149,12 @@
   <div class="stack">
     <div class="panel">
       <div class="panel-h">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <input
             type="text"
             bind:value={flowSearch}
             placeholder="Filter flows by host, IP, or app…"
-            style="width:240px;padding:6px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--bg)"
+            style="width:240px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"
           />
           <div class="seg">
             {#each ['ALL', 'TCP', 'UDP'] as p}
