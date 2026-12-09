@@ -180,7 +180,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   align-items: center;
   justify-content: center;
 }
-.site-badge { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.site-badge { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.site-info { min-width: 0; }
 .site-badge .led-wrap {
   width: 18px;
   height: 18px;
