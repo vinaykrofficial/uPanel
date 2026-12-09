@@ -40,5 +40,5 @@ npm run build:demo                # Static GitHub Pages demo -> dist-demo/
 
 ## Branches
 
-- **`development`** *(default branch)*: Active integration and feature branch.
-- **`main`**: Verified stable releases & GitHub Pages production deployments.
+- **`main`** *(default branch)*: Stable tagged releases & GitHub Pages live demo deployments.
+- **`development`**: Active development branch for making and testing new changes before releasing to `main`.
