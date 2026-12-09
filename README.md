@@ -131,6 +131,22 @@ npm run build:demo               # Static interactive mock demo -> dist-demo/
 
 ---
 
+## Contributors
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/vinaykrofficial">
+        <img src="https://avatars.githubusercontent.com/u/18646854?s=96&v=4" width="80" alt="Vinay Kumar (@vinaykrofficial)" /><br />
+        <sub><b>Vinay Kumar</b></sub>
+      </a><br />
+      <sub><a href="https://github.com/vinaykrofficial">@vinaykrofficial</a> · Creator &amp; Maintainer</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Acknowledgements & License
 
 - **Design & Telemetry Inspiration:** Ubiquiti UniFi Network interface · [vinaykrofficial/lookout-jidu-ax6000](https://github.com/vinaykrofficial/lookout-jidu-ax6000) · [ipankajkumar93/flux](https://github.com/ipankajkumar93/flux)
