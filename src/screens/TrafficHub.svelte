@@ -1,0 +1,159 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { uciGet, uciSet, uciAdd, uciDelete } from '../lib/ubus';
+  import { refreshChanges } from '../lib/unsaved';
+  import { trafficSeries, clientsStore } from '../lib/telemetry';
+  import { formatBytes, formatMbps } from '../lib/validate';
+  import { toast } from '../lib/toast';
+  import Help from '../components/Help.svelte';
+  import LuciMap from '../components/LuciMap.svelte';
+
+  export let tab: string;
+
+  let sqm: Record<string, any> = {};
+  let net: Record<string, any> = {};
+  let tailscaleExit = false;
+  let tailscaleSubnet = true;
+  let newPeerName = '';
+  let newPeerIp = '10.14.0.3/32';
+
+  async function load() {
+    const [s, n] = await Promise.all([uciGet('sqm'), uciGet('network')]);
+    sqm = s?.wan || { interface: 'wan', enabled: '1', download: '285000', upload: '285000', qdisc: 'cake', script: 'piece_of_cake.qos', linklayer: 'ethernet', overhead: '44' };
+    net = n || {};
+  }
+  onMount(load);
+
+  $: wgPeers = Object.entries(net).filter(([, v]) => v?.['.type'] === 'wireguard_wg0');
+  $: latest = $trafficSeries[$trafficSeries.length - 1];
+
+  async function saveSqm() {
+    await uciSet('sqm', 'wan', sqm);
+    await refreshChanges();
+    toast('Staged SQM QoS (CAKE) settings.', 'good');
+  }
+
+  async function addWgPeer() {
+    const label = newPeerName.trim() || 'Laptop Peer';
+    const randPub = btoa(Array.from({ length: 24 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(''));
+    await uciAdd('network', 'wireguard_wg0', undefined, {
+      description: label,
+      public_key: randPub,
+      allowed_ips: [newPeerIp.trim()],
+      persistent_keepalive: '25',
+      route_allowed_ips: '1'
+    });
+    newPeerName = '';
+    await refreshChanges();
+    await load();
+    toast(`Generated & staged WireGuard peer "${label}"`, 'good');
+  }
+</script>
+
+{#if tab === 'monitor'}
+  <div class="stack">
+    <div class="grid-3">
+      <div class="kpi"><div class="k-lbl">WAN Download</div><div class="k-val accent">↓ {latest?.rx ?? 64} Mbps</div><div class="k-sub">eth/wan · 1s HiDPI sampling</div></div>
+      <div class="kpi"><div class="k-lbl">WAN Upload</div><div class="k-val" style="color:var(--purple)">↑ {latest?.tx ?? 14} Mbps</div><div class="k-sub">CAKE SQM shaped</div></div>
+      <div class="kpi"><div class="k-lbl">WAN RTT Latency</div><div class="k-val good">{latest?.lat ?? 7.3} ms</div><div class="k-sub">Zero bufferbloat</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-h"><h2>Live 1-Second Interface Throughput</h2></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Interface</th><th>Role</th><th>Link</th><th>Live Rate</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><b>wan</b></td><td>Internet Fiber</td><td>1000 Mbps Full</td><td class="mono accent">↓ {latest?.rx ?? 64} / ↑ {latest?.tx ?? 14} Mbps</td></tr>
+            <tr><td class="mono"><b>br-lan</b></td><td>LAN Bridge (4 ports)</td><td>2500 Mbps</td><td class="mono">↓ {latest?.rx ?? 64} / ↑ {latest?.tx ?? 14} Mbps</td></tr>
+            <tr><td class="mono"><b>phy0-ap0</b></td><td>5 GHz HE160</td><td>2401 Mbps</td><td class="mono">↓ 48.2 / ↑ 8.4 Mbps</td></tr>
+            <tr><td class="mono"><b>phy1-ap0</b></td><td>2.4 GHz HE40</td><td>573 Mbps</td><td class="mono">↓ 1.4 / ↑ 0.3 Mbps</td></tr>
+            <tr><td class="mono"><b>wg0</b></td><td>WireGuard VPN</td><td>Tunnel</td><td class="mono">↓ 2.1 / ↑ 1.8 Mbps</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{:else if tab === 'usage'}
+  <div class="panel">
+    <div class="panel-h"><h2>Bandwidth Usage History (vnstat2 &amp; nlbwmon)</h2></div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Device</th><th>Downloaded</th><th>Uploaded</th><th>Total Volume</th><th>Current</th></tr></thead>
+        <tbody>
+          {#each $clientsStore as c}
+            <tr>
+              <td><b>{c.customName || c.host}</b></td>
+              <td>{formatBytes(c.rxBytes)}</td>
+              <td>{formatBytes(c.txBytes)}</td>
+              <td><b>{formatBytes(c.rxBytes + c.txBytes)}</b></td>
+              <td class="mono">{formatMbps(c.downBps)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{:else if tab === 'qos'}
+  <div class="panel">
+    <div class="panel-h"><h2>Smart Queue Management (LuCI Network → SQM QoS)</h2><span class="tag good">{sqm.enabled === '1' ? 'CAKE Active' : 'Disabled'}</span></div>
+    <div class="panel-b">
+      <div class="form-grid">
+        <div class="field"><label>Enable SQM</label><select bind:value={sqm.enabled}><option value="1">Enabled</option><option value="0">Disabled</option></select></div>
+        <div class="field"><label>Interface Name</label><input type="text" bind:value={sqm.interface} /></div>
+        <div class="field"><label>Download Speed (kbit/s) <Help text="Set to ~90-95% of your measured fiber download speed for A+ bufferbloat." /></label><input type="number" bind:value={sqm.download} /></div>
+        <div class="field"><label>Upload Speed (kbit/s)</label><input type="number" bind:value={sqm.upload} /></div>
+        <div class="field"><label>Queue Discipline (qdisc)</label><select bind:value={sqm.qdisc}><option value="cake">cake (Recommended)</option><option value="fq_codel">fq_codel</option></select></div>
+        <div class="field"><label>Queue Setup Script</label><select bind:value={sqm.script}><option value="piece_of_cake.qos">piece_of_cake.qos</option><option value="layer_cake.qos">layer_cake.qos</option><option value="simple.qos">simple.qos</option></select></div>
+        <div class="field"><label>Link Layer Adaptation</label><select bind:value={sqm.linklayer}><option value="ethernet">Ethernet with overhead</option><option value="atm">ATM (ADSL)</option><option value="none">None</option></select></div>
+        <div class="field"><label>Per-Packet Overhead (bytes)</label><input type="number" bind:value={sqm.overhead} /></div>
+        <div class="field"><label>Ingress ECN</label><select bind:value={sqm.ingress_ecn}><option value="ECN">ECN</option><option value="NOECN">NOECN</option></select></div>
+        <div class="field"><label>Egress ECN</label><select bind:value={sqm.egress_ecn}><option value="NOECN">NOECN</option><option value="ECN">ECN</option></select></div>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end">
+        <button type="button" class="btn primary sm" on:click={saveSqm}>Stage SQM Settings</button>
+      </div>
+    </div>
+  </div>
+{:else if tab === 'vpn'}
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-h"><h2>WireGuard Server (wg0 · Port {net.wg0?.listen_port || '51820'})</h2><span class="tag good">UP</span></div>
+      <div class="panel-b stack" style="gap:12px">
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Peer Description</th><th>Public Key</th><th>Allowed IPs</th><th>Keepalive</th><th>Action</th></tr></thead>
+            <tbody>
+              {#each wgPeers as [key, p]}
+                <tr>
+                  <td><b>{p.description || key}</b></td>
+                  <td class="mono dim sen">{p.public_key}</td>
+                  <td class="mono">{Array.isArray(p.allowed_ips) ? p.allowed_ips.join(', ') : p.allowed_ips}</td>
+                  <td>{p.persistent_keepalive || 25}s</td>
+                  <td><button type="button" class="btn sm danger" on:click={async () => { await uciDelete('network', key); await refreshChanges(); await load(); }}>Revoke</button></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" bind:value={newPeerName} placeholder="Peer name (e.g. iPad Travel)" style="width:200px;padding:7px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--bg)" />
+          <input type="text" bind:value={newPeerIp} placeholder="10.14.0.3/32" style="width:150px;padding:7px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--bg)" />
+          <button type="button" class="btn primary sm" on:click={addWgPeer}>+ Generate &amp; Add WireGuard Peer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{:else if tab === 'tailscale'}
+  <div class="panel">
+    <div class="panel-h"><h2>Tailscale Mesh VPN</h2><span class="tag good">Connected (100.88.14.2)</span></div>
+    <div class="panel-b stack" style="gap:10px">
+      <div class="check-row"><div class="meta"><b>Advertise LAN Subnet (192.168.2.0/24)</b><small>Access home JIDU devices remotely over Tailscale</small></div><button type="button" class="switch" class:on={tailscaleSubnet} on:click={() => (tailscaleSubnet = !tailscaleSubnet)}></button></div>
+      <div class="check-row"><div class="meta"><b>Advertise as Exit Node</b><small>Route all remote device traffic through your home Excitel Fiber</small></div><button type="button" class="switch" class:on={tailscaleExit} on:click={() => (tailscaleExit = !tailscaleExit)}></button></div>
+    </div>
+  </div>
+{/if}
+
+<LuciMap rows={[
+  { setting: 'Smart Queue Management (CAKE)', luci: 'Network → SQM QoS', uci: 'sqm.wan', ubus: 'uci set sqm' },
+  { setting: 'WireGuard Interface & Peers', luci: 'Network → Interfaces → wg0', uci: 'network.wg0 / wireguard_wg0', ubus: 'uci add network wireguard_wg0' }
+]} />

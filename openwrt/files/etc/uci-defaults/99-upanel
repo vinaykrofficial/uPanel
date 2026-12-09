@@ -1,0 +1,11 @@
+#!/bin/sh
+# Idempotent uPanel OpenWrt initialization script (runs alongside LuCI without modifying it)
+uci -q get upanel.main >/dev/null || {
+  touch /etc/config/upanel
+  uci set upanel.main=upanel
+  uci set upanel.main.enabled='1'
+  uci set upanel.main.night_mode='0'
+  uci commit upanel
+}
+/etc/init.d/rpcd reload >/dev/null 2>&1 || true
+exit 0

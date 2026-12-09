@@ -1,0 +1,66 @@
+{
+  "upanel": {
+    "description": "uPanel for JIDU Routers - least-privilege administrative ACLs",
+    "read": {
+      "ubus": {
+        "session": ["access", "get", "list"],
+        "uci": ["get", "state", "changes"],
+        "network.device": ["status"],
+        "network.interface": ["dump"],
+        "network.interface.*": ["status"],
+        "network.wireless": ["status"],
+        "iwinfo": ["devices", "info", "scan", "assoclist", "freqlist", "countrylist", "txpowerlist", "htmodes", "hwmodes"],
+        "system": ["board", "info"],
+        "rc": ["list"],
+        "luci": ["getTimezones", "getLocaltime", "getRealtimeStats", "getLEDs", "getSwconfigFeatures", "getSwconfigPortState"],
+        "luci-rpc": ["getBoardJSON", "getNetworkDevices", "getHostHints", "getDHCPLeases", "getWirelessDevices"],
+        "log": ["read"],
+        "file": ["read", "stat"],
+        "hostapd.*": ["get_clients"]
+      },
+      "uci": ["*"],
+      "file": {
+        "/etc/crontabs/root": ["read"],
+        "/etc/dropbear/authorized_keys": ["read"],
+        "/etc/sysupgrade.conf": ["read"],
+        "/etc/rc.local": ["read"],
+        "/etc/adblock/adblock.allowlist": ["read"],
+        "/etc/adblock/adblock.blacklist": ["read"],
+        "/var/run/miniupnpd.leases": ["read"],
+        "/proc/mounts": ["read"],
+        "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
+        "/proc/sys/net/netfilter/nf_conntrack_max": ["read"],
+        "/sys/class/thermal/thermal_zone0/temp": ["read"],
+        "/etc/apk/repositories": ["read"]
+      }
+    },
+    "write": {
+      "ubus": {
+        "uci": ["add", "set", "delete", "revert", "order", "rename", "commit", "apply", "confirm", "rollback"],
+        "network": ["reload", "restart"],
+        "network.interface.*": ["up", "down"],
+        "network.wireless": ["up", "down", "reconf"],
+        "rpc-sys": ["upgrade_test", "upgrade_start", "upgrade_clean"],
+        "file": ["exec", "write"],
+        "rc": ["init"],
+        "system": ["reboot"],
+        "luci": ["setPassword", "setLocaltime"],
+        "session": ["destroy"],
+        "hostapd.*": ["del_client"]
+      },
+      "uci": ["*"],
+      "file": {
+        "/etc/crontabs/root": ["write"],
+        "/etc/dropbear/authorized_keys": ["write"],
+        "/etc/sysupgrade.conf": ["write"],
+        "/etc/rc.local": ["write"],
+        "/etc/adblock/adblock.allowlist": ["write"],
+        "/bin/ping": ["exec"],
+        "/usr/bin/traceroute": ["exec"],
+        "/usr/bin/nslookup": ["exec"],
+        "/bin/dmesg": ["exec"],
+        "/usr/bin/etherwake": ["exec"]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-demo/
+dist-gz/
+feed/
+*.tgz
+*.apk
+*.ipk
+.DS_Store
+Thumbs.db
