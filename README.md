@@ -4,7 +4,6 @@
 
 <br/>
 
-[![Live Demo](https://img.shields.io/badge/▶_Live_Interactive_Demo-vinaykrofficial.github.io%2FuPanel%2Fdemo-006FFF?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/demo/)
 [![Website](https://img.shields.io/badge/Overview_Page-vinaykrofficial.github.io%2FuPanel-3b82f6?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/)
 [![Latest Release](https://img.shields.io/github/v/release/vinaykrofficial/uPanel?style=for-the-badge&color=1da754&label=Release)](https://github.com/vinaykrofficial/uPanel/releases/latest)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B_apk_%7C_opkg-38bdf8?style=for-the-badge)
