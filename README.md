@@ -124,7 +124,7 @@ npm run build                    # Production OpenWrt SPA -> dist/
 npm run build:demo               # Static interactive mock demo -> dist-demo/
 ```
 
-- **`main`** *(default branch)*: Stable tagged releases (`v1.0.2`) & GitHub Pages demo deployments.
+- **`main`** *(default branch)*: Stable tagged releases (`v1.0.3`) & GitHub Pages demo deployments.
 - **`development`**: Active integration branch for making and testing changes prior to merging into `main`.
 
 </details>

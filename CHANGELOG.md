@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.3] — 2026-12-09
+
+### Fixed & Changed
+- **Real 1-Second WAN & Interface Throughput Telemetry (`telemetry.ts`):** Replaced dummy/sine-wave WAN figures with real OpenWrt `ubus` delta-byte counter measurements (`network.interface.dump` active WAN discovery + 1s `network.device.status` & `/sys/class/net/*` statistics deltas, `luci.getRealtimeStats` initial seeding, and gateway RTT ping probes) across the top bar, Dashboard Overview, Topology, and Live Monitor.
+- **Lookout JIDU Tree Topology Layout (`TopologyHub.svelte`):** Ported the 4-tier Lookout JIDU network tree with fixed-size rounded cards, vendor/device glyphs, `(you)` focus ring, adaptive column layout, and speed-scaled animated traffic dots.
+
 ## [1.0.2] — 2026-12-09
 
 ### Added
