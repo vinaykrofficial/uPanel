@@ -4,7 +4,8 @@
 
 <br/>
 
-[![Live Demo](https://img.shields.io/badge/▶_Live_Interactive_Demo-vinaykrofficial.github.io%2FuPanel-006FFF?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/)
+[![Live Demo](https://img.shields.io/badge/▶_Live_Interactive_Demo-vinaykrofficial.github.io%2FuPanel%2Fdemo-006FFF?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/demo/)
+[![Website](https://img.shields.io/badge/Overview_Page-vinaykrofficial.github.io%2FuPanel-3b82f6?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/)
 [![Latest Release](https://img.shields.io/github/v/release/vinaykrofficial/uPanel?style=for-the-badge&color=1da754&label=Release)](https://github.com/vinaykrofficial/uPanel/releases/latest)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B_apk_%7C_opkg-38bdf8?style=for-the-badge)
 ![Target](https://img.shields.io/badge/JIDU_AX6000-IPQ9554_%7C_Filogic_830-7b61ff?style=for-the-badge)
@@ -12,7 +13,7 @@
 **Zero-bloat, offline-first router command center engineered for JIDU AX6000 / JioRouter OpenWrt builds.**  
 *Brings Ubiquiti UniFi visual clarity, Lookout JIDU telemetry, and full LuCI UCI parity together — without touching `/cgi-bin/luci`.*
 
-[Try Live Demo](https://vinaykrofficial.github.io/uPanel/) · [Quick Install](#quick-install-on-jidu--openwrt-routers) · [Download `.apk`](https://github.com/vinaykrofficial/uPanel/releases/latest) · [Feature Matrix](#8-hub-luci-parity-matrix)
+[Try Live Demo](https://vinaykrofficial.github.io/uPanel/demo/) · [Overview Site](https://vinaykrofficial.github.io/uPanel/) · [Quick Install](#quick-install-on-jidu--openwrt-routers) · [Download `.apk`](https://github.com/vinaykrofficial/uPanel/releases/latest) · [Feature Matrix](#8-hub-luci-parity-matrix)
 
 </div>
 

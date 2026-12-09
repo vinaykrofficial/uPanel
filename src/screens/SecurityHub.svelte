@@ -255,11 +255,17 @@
       <div class="panel">
         <div class="panel-h">
           <h2>AdGuard Home (Lookout JIDU Integration)</h2>
-          <div style="display:flex;gap:6px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a href="http://192.168.2.1:3000" target="_blank" rel="noreferrer" class="btn sm">Open UI (:3000) ↗</a>
+            <button type="button" class="btn sm good" on:click={() => toast('AdGuard Home service started.', 'good')}>Start</button>
             <button type="button" class="btn sm" on:click={() => toast('AdGuard Home service restarted.', 'good')}>Restart</button>
+            <button type="button" class="btn sm danger" on:click={() => toast('AdGuard Home service stopped.', 'warn')}>Stop</button>
           </div>
         </div>
         <div class="panel-b stack" style="gap:8px">
+          <div class="banner warn" style="margin-bottom:4px;padding:8px 11px;font-size:12px">
+            <span><b>Mode:</b> Direct (:53) · Cache: 8 MB · 3 Filter Lists · Note: Phones using Android Private DNS (DoT) bypass router AdGuard filtering.</span>
+          </div>
           {#each [
             ['protection', 'Master Protection', 'Enable DNS-level ad & tracker blocking'],
             ['filtering', 'DNS Filtering Lists', 'Apply configured blocklists & rules'],
@@ -277,13 +283,14 @@
       </div>
 
       <div class="panel">
-        <div class="panel-h"><h2>Upstream Encrypted DNS (DoH / DoT)</h2></div>
+        <div class="panel-h"><h2>Upstream Encrypted &amp; Plain DNS</h2></div>
         <div class="panel-b stack" style="gap:10px">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn sm" on:click={() => applyDohPreset(['https://dns.cloudflare.com/dns-query', 'https://1.1.1.1/dns-query'])}>Cloudflare DoH</button>
             <button type="button" class="btn sm" on:click={() => applyDohPreset(['https://dns.quad9.net/dns-query'])}>Quad9 Malware DoH</button>
             <button type="button" class="btn sm" on:click={() => applyDohPreset(['https://dns.google/dns-query'])}>Google DoH</button>
             <button type="button" class="btn sm" on:click={() => applyDohPreset(['https://family.adguard-dns.com/dns-query'])}>AdGuard Family</button>
+            <button type="button" class="btn sm" on:click={() => applyDohPreset(['1.1.1.1', '8.8.8.8'])}>Plain DNS (1.1.1.1 / 8.8.8.8)</button>
           </div>
           <div class="field">
             <label>Upstream DNS Servers (one per line)</label>

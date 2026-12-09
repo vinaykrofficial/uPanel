@@ -74,23 +74,40 @@
     </div>
   </div>
 {:else if tab === 'usage'}
-  <div class="panel">
-    <div class="panel-h"><h2>Bandwidth Usage History (vnstat2 &amp; nlbwmon)</h2></div>
-    <div class="tbl-wrap">
-      <table class="tbl">
-        <thead><tr><th>Device</th><th>Downloaded</th><th>Uploaded</th><th>Total Volume</th><th>Current</th></tr></thead>
-        <tbody>
-          {#each $clientsStore as c}
-            <tr>
-              <td><b>{c.customName || c.host}</b></td>
-              <td>{formatBytes(c.rxBytes)}</td>
-              <td>{formatBytes(c.txBytes)}</td>
-              <td><b>{formatBytes(c.rxBytes + c.txBytes)}</b></td>
-              <td class="mono">{formatMbps(c.downBps)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+  <div class="stack">
+    <div class="panel">
+      <div class="panel-h"><h2>Daily Bandwidth, Top Apps &amp; Queried Domains (vnstat2 / nlbwmon / Lookout DNS)</h2></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Device</th><th>Downloaded / Uploaded</th><th>Total Volume</th><th>Top Apps</th><th>Top Queried Domains</th></tr></thead>
+          <tbody>
+            {#each $clientsStore as c}
+              <tr>
+                <td><b>{c.customName || c.host}</b><div class="mono dim sen">{c.ip}</div></td>
+                <td class="mono">↓ {formatBytes(c.rxBytes)}<br><span class="muted">↑ {formatBytes(c.txBytes)}</span></td>
+                <td><b>{formatBytes(c.rxBytes + c.txBytes)}</b></td>
+                <td>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap">
+                    {#each c.apps.slice(0, 3) as [app]}
+                      <span class="tag accent">{app}</span>
+                    {/each}
+                  </div>
+                </td>
+                <td class="mono sen" style="font-size:11.5px">{c.doms.slice(0, 2).map(([d, n]) => `${d} (${n})`).join(', ')}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Router &amp; Device Connectivity Events</h2></div>
+      <div class="panel-b stack" style="gap:6px">
+        <div class="check-row"><div class="meta"><b>Galaxy-S23 roamed to 5 GHz (Ch 36 · -49 dBm)</b><small>802.11r Fast Transition via phy0-ap0</small></div><span class="mono muted">10:02:14</span></div>
+        <div class="check-row"><div class="meta"><b>RYZEN-Workstation heavy download burst (142 Mbps)</b><small>br-lan · lan2 (2.5GbE) · Steam CDN</small></div><span class="mono muted">09:48:30</span></div>
+        <div class="check-row"><div class="meta"><b>Bedroom-Nest-Mini weak signal warning (-72 dBm)</b><small>2.4 GHz Ch 6 · phy1-ap0</small></div><span class="mono muted">09:15:11</span></div>
+      </div>
     </div>
   </div>
 {:else if tab === 'qos'}

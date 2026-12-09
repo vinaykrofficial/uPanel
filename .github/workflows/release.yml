@@ -234,8 +234,11 @@ jobs:
       - name: Assemble GitHub Pages site
         run: |
           set -eux
-          mkdir -p _site/apk _site/keys
-          cp -r dist-demo/. _site/
+          mkdir -p _site/demo _site/docs _site/apk _site/keys
+          cp site/index.html _site/index.html
+          cp docs/preview-dark.png _site/docs/preview-dark.png
+          cp docs/banner.svg _site/docs/banner.svg
+          cp -r dist-demo/. _site/demo/
           cp -r dist-packages/apk/feed/. _site/apk/
           cp dist-packages/keys/upanel.pem _site/keys/upanel.pem
           cp install.sh _site/install.sh

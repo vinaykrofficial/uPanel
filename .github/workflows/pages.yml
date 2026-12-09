@@ -38,17 +38,22 @@ jobs:
           npm run check
           npm test
 
-      - name: Build static interactive demo & copy install scripts
+      - name: Assemble landing page (/) and live demo (/demo/)
         run: |
           npm run build:demo
-          cp install.sh dist-demo/install.sh
-          cp uninstall.sh dist-demo/uninstall.sh
-          touch dist-demo/.nojekyll
+          mkdir -p _site/demo _site/docs
+          cp site/index.html _site/index.html
+          cp docs/preview-dark.png _site/docs/preview-dark.png
+          cp docs/banner.svg _site/docs/banner.svg
+          cp -r dist-demo/. _site/demo/
+          cp install.sh _site/install.sh
+          cp uninstall.sh _site/uninstall.sh
+          touch _site/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist-demo
+          path: _site
 
   deploy:
     environment:

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>uPanel — UniFi-Inspired OpenWrt Control Center for JIDU Routers</title>
+<meta name="description" content="uPanel combines Ubiquiti UniFi clarity, Lookout JIDU telemetry, Flux 90s anti-lockout rollback safety, and full OpenWrt LuCI parity in a ~103 KB package.">
+<script>
+  try {
+    var t = localStorage.getItem('upanel-lp-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --panel: #fcfbf8;
+    --panel-2: #efece4;
+    --line: #e2ddd3;
+    --ink: #1d1b18;
+    --muted: #666057;
+    --accent: #006fff;
+    --accent-deep: #0054c7;
+    --accent-soft: #e6f0ff;
+    --good: #1f9d55;
+    --good-soft: #e3f4ea;
+    --code-bg: #111318;
+    --code-ink: #f1f5f9;
+    --shadow: 0 22px 54px -22px rgba(24, 22, 18, 0.16), 0 4px 12px rgba(24, 22, 18, 0.05);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0d11;
+    --panel: #14171d;
+    --panel-2: #1c2028;
+    --line: #262b35;
+    --ink: #e9ecf1;
+    --muted: #98a1af;
+    --accent: #4c8ff7;
+    --accent-deep: #2c6fe0;
+    --accent-soft: #1c2a45;
+    --good: #3fb97f;
+    --good-soft: #14301f;
+    --code-bg: #080a0e;
+    --code-ink: #e2e8f0;
+    --shadow: 0 24px 64px -18px rgba(0, 0, 0, 0.72);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(980px 560px at 85% -6%, rgba(0, 111, 255, 0.09), transparent 58%), var(--bg);
+    line-height: 1.55;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px 72px; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; font-size: 19px; letter-spacing: -0.3px; }
+  .ring {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #0045b5);
+    display: grid;
+    place-items: center;
+  }
+  .ring i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid #fff; display: block; }
+  .nav-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn:hover { border-color: var(--accent); text-decoration: none; }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.pri:hover { background: var(--accent-deep); }
+
+  .hero { padding: 44px 0 30px; text-align: center; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: var(--good-soft);
+    color: var(--good);
+    font-size: 12.5px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .hero h1 { margin: 0 auto 14px; max-width: 780px; font-size: clamp(30px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.8px; }
+  .hero p { margin: 0 auto 24px; max-width: 680px; font-size: 16.5px; color: var(--muted); }
+  .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 34px; }
+  .cta-row .btn { height: 44px; padding: 0 22px; font-size: 15px; border-radius: 12px; }
+  .shot {
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    background: var(--panel);
+  }
+  .shot img { width: 100%; display: block; }
+
+  .sec { margin-top: 48px; }
+  .sec h2 { margin: 0 0 8px; font-size: 25px; letter-spacing: -0.4px; }
+  .sec > p { margin: 0 0 20px; color: var(--muted); }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card h3 { margin: 0; font-size: 16.5px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .jump-card { cursor: pointer; transition: transform 0.14s, border-color 0.14s; text-decoration: none; color: inherit; }
+  .jump-card:hover { transform: translateY(-2px); border-color: var(--accent); text-decoration: none; }
+
+  .codebox {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 14px 16px;
+    border-radius: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { padding: 12px 15px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13.5px; }
+  th { background: var(--panel-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+
+  @media (max-width: 860px) {
+    .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="ring"><i></i></span>
+      <span>uPanel <small style="font-weight:600;color:var(--muted);font-size:12px">for JIDU Routers</small></span>
+    </div>
+    <div class="nav-links">
+      <a href="#install" class="btn">Install</a>
+      <a href="#compare" class="btn">Compare</a>
+      <a href="https://github.com/vinaykrofficial/uPanel/releases/latest" class="btn">Download .apk</a>
+      <button type="button" id="themeBtn" class="btn">Theme</button>
+      <a href="./demo/" class="btn pri">▶ Open Live Demo</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="badge">● OpenWrt 25.12+ .apk &amp; opkg · JIDU AX6000 Ready</div>
+    <h1>UniFi clarity, Lookout JIDU telemetry &amp; full LuCI parity in one 103 KB package.</h1>
+    <p>
+      Manage every OpenWrt UCI setting across 8 clean tabbed hubs — complete with live 3D GeoIP traffic mapping,
+      DSA RJ45 port inspection, AdGuard Home controls, CAKE SQM, and 90-second anti-lockout rollback.
+    </p>
+    <div class="cta-row">
+      <a href="./demo/" class="btn pri">▶ Launch Interactive Live Demo</a>
+      <a href="https://github.com/vinaykrofficial/uPanel" class="btn">View on GitHub</a>
+      <a href="https://github.com/vinaykrofficial/uPanel/releases/latest" class="btn">v1.0.1 .apk Releases</a>
+    </div>
+    <div class="shot">
+      <a href="./demo/">
+        <img src="docs/preview-dark.png" alt="uPanel Live Dashboard Preview">
+      </a>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>Jump Straight Into Any Live Demo View</h2>
+    <p>Every button below opens the interactive router simulator pre-routed to that exact screen:</p>
+    <div class="grid-3">
+      <a href="./demo/#/dashboard/overview" class="card jump-card">
+        <h3>1. UniFi Overview &amp; Port Rack</h3>
+        <p>6 quick-action cards, live 2.5GbE/1GbE RJ45 jack LEDs, throughput chart, AdGuard Home toggle &amp; ping pills.</p>
+      </a>
+      <a href="./demo/#/dashboard/geomap" class="card jump-card">
+        <h3>2. Interactive 3D Data Globe</h3>
+        <p>Draggable dotted 3D globe with live traffic arcs, carrier split, ASN shares &amp; server RTT placement probes.</p>
+      </a>
+      <a href="./demo/#/dashboard/insights" class="card jump-card">
+        <h3>3. 30-Day Insights &amp; Heatmap</h3>
+        <p>7×24 online activity heatmap, evening vs. daytime ping comparison, outage log &amp; ISP complaint drafter.</p>
+      </a>
+      <a href="./demo/#/topology/map" class="card jump-card">
+        <h3>4. Expandable Network Topology</h3>
+        <p>Curved SVG topology tree from Excitel WAN to JIDU AX6000 to expandable 5 GHz / 2.4 GHz / Wired device hubs.</p>
+      </a>
+      <a href="./demo/#/clients/devices" class="card jump-card">
+        <h3>5. Client Inspector &amp; .pcap</h3>
+        <p>Path Trace, 24h activity sparkline, live apps &amp; DNS domains, Wake-on-LAN, firewall pause &amp; 30s packet capture.</p>
+      </a>
+      <a href="./demo/#/network/interfaces" class="card jump-card">
+        <h3>6. Full OpenWrt LuCI Parity</h3>
+        <p>Interfaces, DSA Bridge-VLANs, dnsmasq, fw4 Zones, Port Forwards, CAKE SQM, WireGuard, apk, Cron &amp; Sysupgrade.</p>
+      </a>
+    </div>
+  </section>
+
+  <section id="install" class="sec">
+    <h2>Direct Install on JIDU / OpenWrt Routers</h2>
+    <p>Installs alongside LuCI at <code>http://&lt;router-ip&gt;/upanel/</code> without touching <code>/cgi-bin/luci</code>.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>One-Line SSH Installer (apk &amp; opkg)</h3>
+        <div class="codebox">
+          <span id="cmd1">curl -fsSL https://raw.githubusercontent.com/vinaykrofficial/uPanel/main/install.sh | sh</span>
+          <button type="button" class="btn" style="height:30px;padding:0 10px" onclick="copyCmd('cmd1', this)">Copy</button>
+        </div>
+        <p>Supports <code>--core</code> (HTTP-only minimal) and <code>--tarball</code> flags. Uninstall cleanly anytime with <code>/usr/share/upanel/uninstall.sh</code>.</p>
+      </div>
+      <div class="card">
+        <h3>Offline .apk Install (OpenWrt 25.12+)</h3>
+        <div class="codebox">
+          <span id="cmd2">apk add --allow-untrusted ./upanel-*.apk ./upanel-full-*.apk</span>
+          <button type="button" class="btn" style="height:30px;padding:0 10px" onclick="copyCmd('cmd2', this)">Copy</button>
+        </div>
+        <p>Architecture-independent (<code>PKGARCH:=all</code>) — runs on JIDU IPQ9554, MediaTek Filogic 830, and all OpenWrt targets.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" class="sec">
+    <h2>uPanel vs. Stock LuCI vs. Lookout JIDU</h2>
+    <table>
+      <thead>
+        <tr><th>Capability</th><th>Stock LuCI</th><th>Lookout JIDU</th><th>uPanel (JIDU Edition)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Full OpenWrt UCI Config (Interfaces, VLANs, dnsmasq, fw4, SQM, VPN)</td><td>Yes</td><td>No</td><td><b>Yes (100% Parity)</b></td></tr>
+        <tr><td>90-Second Anti-Lockout Rollback &amp; Staged Diff Modal</td><td>Basic</td><td>No</td><td><b>Yes (uci apply / confirm)</b></td></tr>
+        <tr><td>3D Globe, 30-Day Heatmap, Path Trace &amp; Room Coverage</td><td>No</td><td>Yes</td><td><b>Yes (Integrated)</b></td></tr>
+        <tr><td>AdGuard Home Controls &amp; DoH Presets</td><td>Separate UI</td><td>Yes</td><td><b>Yes (Built-in)</b></td></tr>
+        <tr><td>DSA Physical RJ45 Port Rack + Expandable SVG Topology</td><td>No</td><td>Static</td><td><b>Yes (Interactive)</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+  document.getElementById('themeBtn').onclick = function () {
+    var cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = cur;
+    try { localStorage.setItem('upanel-lp-theme', cur); } catch (e) {}
+  };
+  function copyCmd(id, btn) {
+    var txt = document.getElementById(id).textContent;
+    navigator.clipboard && navigator.clipboard.writeText(txt);
+    btn.textContent = 'Copied';
+    setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+  }
+</script>
+</body>
+</html>
