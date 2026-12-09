@@ -148,7 +148,8 @@ jobs:
           rm -rf /out/packages
           cp -r bin/packages /out/packages
           cp /builder/public-key.pem /out/upanel.pem
-          chmod -R a+rX /out
+          chmod -R a+rX /out/packages
+          chmod a+r /out/upanel.pem
           EOF
 
       - name: Collect .apk packages and feed
