@@ -50,16 +50,21 @@ export const trafficSeries = writable<{ t: string; rx: number; tx: number; lat: 
 
 export const roomsStore = writable(MOCK_ROOMS);
 
+const BASE_RATES = new Map(
+  getMockClients().map((c) => [c.mac, { down: c.downBps, up: c.upBps }])
+);
+
 export function startTelemetryTicker() {
   return setInterval(() => {
     const t = Date.now() / 1000;
     clientsStore.update((list) =>
       list.map((c, idx) => {
         if (c.blocked) return { ...c, downBps: 0, upBps: 0 };
-        const factor = 0.8 + 0.35 * Math.abs(Math.sin(t * 0.6 + idx * 1.3));
-        const baseDown = c.downBps || 150000;
-        const downBps = Math.max(1200, Math.round(baseDown * (0.85 + 0.3 * Math.sin(t + idx))));
-        const upBps = Math.max(400, Math.round((c.upBps || 30000) * factor));
+        const base = BASE_RATES.get(c.mac) || { down: 150000, up: 30000 };
+        const factorDown = 0.86 + 0.28 * Math.sin(t * 0.7 + idx);
+        const factorUp = 0.85 + 0.3 * Math.cos(t * 0.6 + idx * 1.3);
+        const downBps = Math.max(1200, Math.round(base.down * factorDown));
+        const upBps = Math.max(400, Math.round(base.up * factorUp));
         return {
           ...c,
           downBps,
