@@ -1,87 +1,139 @@
 <div align="center">
 
-# uPanel for JIDU Routers
+<img src="docs/banner.svg" alt="uPanel — JIDU Edition" width="900">
 
-### UniFi-inspired OpenWrt Router Control Center · Flux Safety · Lookout JIDU Telemetry · Full LuCI Parity
+<br/>
 
-[![Live Interactive Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-006FFF?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/)
-![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B%20%2F%20Snapshot-1da754?style=for-the-badge)
-![Target](https://img.shields.io/badge/JIDU%20AX6000-IPQ9554%20%7C%20Filogic%20830-7b61ff?style=for-the-badge)
+[![Live Demo](https://img.shields.io/badge/▶_Live_Interactive_Demo-vinaykrofficial.github.io%2FuPanel-006FFF?style=for-the-badge)](https://vinaykrofficial.github.io/uPanel/)
+[![Latest Release](https://img.shields.io/github/v/release/vinaykrofficial/uPanel?style=for-the-badge&color=1da754&label=Release)](https://github.com/vinaykrofficial/uPanel/releases/latest)
+![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B_apk_%7C_opkg-38bdf8?style=for-the-badge)
+![Target](https://img.shields.io/badge/JIDU_AX6000-IPQ9554_%7C_Filogic_830-7b61ff?style=for-the-badge)
+
+**Zero-bloat, offline-first router command center engineered for JIDU AX6000 / JioRouter OpenWrt builds.**  
+*Brings Ubiquiti UniFi visual clarity, Lookout JIDU telemetry, and full LuCI UCI parity together — without touching `/cgi-bin/luci`.*
+
+[Try Live Demo](https://vinaykrofficial.github.io/uPanel/) · [Quick Install](#quick-install-on-jidu--openwrt-routers) · [Download `.apk`](https://github.com/vinaykrofficial/uPanel/releases/latest) · [Feature Matrix](#8-hub-luci-parity-matrix)
 
 </div>
 
-**uPanel** combines:
-1. **Ubiquiti UniFi Interface** — Clean split-rail + category-tabbed UI, live LED gateway badge, interactive topology map, signal/link quality badges, and crisp Light & Dark themes.
-2. **Flux (`ipankajkumar93/flux`) Engineering** — Standard OpenWrt `ubus` / `rpcd` / `UCI` backend (`POST /ubus`), staged UCI diff review, timed 90-second anti-lockout auto-rollback (`uci apply` + `uci confirm`), `LuciMap` verification breadcrumbs on every screen, `Ctrl/⌘ + K` Quick Jump, and least-privilege `rpcd` ACLs.
-3. **Lookout JIDU (`vinaykrofficial/lookout-jidu-ax6000`) Telemetry** — JIDU AX6000 (`192.168.2.1` default, `ath11k` / `mt76`), ISP/ASN auto-detection, 30-day uptime & latency insights, "Where Your Data Goes" geo/ASN breakdown, 10-sample median Room Coverage tester, Path Trace, AdGuard Home shield & DoH presets, Privacy IP/MAC Redact mode, and `.pcap` client packet capture.
-4. **Full OpenWrt LuCI Parity** — Organized neatly by category tabs covering Status, Interfaces, Bridges & DSA Bridge-VLANs, Wireless (`802.11r/k/v/w`, SAE/OWE, RADIUS, MAC filters, RF hardware), `dnsmasq` DHCP/DNS/TFTP/Static Leases/CNAMEs, Static Routes & ARP, `fw4` Firewall Zones/Port Forwards/Rules/Flow Offloading, CAKE SQM QoS, WireGuard & Tailscale, Adblock/BanIP/UPnP/DMZ, System/NTP, Dropbear SSH & uHTTPd, `apk`/`opkg` Software, Startup/Cron, LEDs & `fstab` Mounts, Backup/Sysupgrade, and Diagnostics/Logs.
+---
+
+<div align="center">
+  <a href="https://vinaykrofficial.github.io/uPanel/">
+    <img src="docs/preview-dark.png" alt="uPanel Dashboard Preview (Dark Mode)" width="880">
+  </a>
+  <br/>
+  <sub><b>uPanel Dashboard (`#/dashboard/overview`)</b> — 6 quick-action cards, live DSA RJ45 port rack, gradient throughput chart, AdGuard Home shield &amp; signal bars.</sub>
+</div>
 
 ---
 
-## Live Interactive Demo
+## Why uPanel?
 
-Try the complete interactive UI right in your browser (all tabs, staged UCI diff & 90s rollback, client inspector, channel scanner, and dark/light themes):
+Standard OpenWrt LuCI exposes hundreds of raw options across scattered menus, while minimalist dashboards leave out advanced routing, VLANs, and firewall rules. **uPanel** bridges both worlds in a **~103 KB** static SPA talking directly to OpenWrt `ubus` / `rpcd` / `UCI`:
 
-👉 **[https://vinaykrofficial.github.io/uPanel/](https://vinaykrofficial.github.io/uPanel/)**
+| Pillar | What uPanel Delivers |
+| :--- | :--- |
+| **UniFi-Inspired Clarity** | Frosted-glass responsive shell, Light / Dark / System themes, GPU-gliding tabs, interactive curved SVG network topology, physical RJ45 switch jack rack with live LEDs, and a `Ctrl/⌘ + K` Quick Jump palette. |
+| **Lookout JIDU Telemetry** | Tailored for **JIDU AX6000** (`192.168.2.1` ONT-safe subnet, `2.5GbE` DSA ports, `ath11k` / `mt76`), live WAN ISP & latency tracking, 30-day uptime & outage insights, **Where Data Goes** GeoIP/ASN map, 10-sample median Room Coverage tester, Client Path Trace, `.pcap` capture, Privacy IP/MAC blur mode, and full **AdGuard Home** controls. |
+| **Complete LuCI Parity & Safety** | Every setting LuCI exposes — staged via `uci`, inspected in a live before/after Diff modal, and applied with a **90-second anti-lockout auto-rollback** (`uci apply` + `uci confirm`). Every screen carries collapsible **Where to verify in OpenWrt LuCI & UCI** breadcrumbs. |
 
 ---
 
-## Install on JIDU / OpenWrt Routers
+## Quick Install on JIDU / OpenWrt Routers
 
-LuCI stays completely untouched at `/cgi-bin/luci` while **uPanel** runs at `http(s)://<router-ip>/upanel/`.
+> [!NOTE]
+> **Non-destructive coexistence:** uPanel installs to `/www/upanel/` with least-privilege `rpcd` ACLs. LuCI remains untouched at `/cgi-bin/luci`.
 
-### One-line install (recommended — supports `apk` on OpenWrt 25.12+ & `opkg` on 22.03–24.10)
+### 1. One-Line SSH Install *(Recommended — OpenWrt 25.12+ `apk` & 22.03–24.10 `opkg`)*
+
+SSH into your router (`ssh root@192.168.2.1`) and run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/vinaykrofficial/uPanel/main/install.sh | sh
 ```
 
-*(Or with `wget` / `uclient-fetch`:)*
+*(Using BusyBox `wget` / GitHub Pages mirror:)*
 
 ```sh
 wget -qO- https://vinaykrofficial.github.io/uPanel/install.sh | sh
 ```
 
-Optional flags: `-s -- --core` (HTTP-only minimal install) or `-s -- --tarball` (force direct tarball install).
+<details>
+<summary><b>Installer options, offline <code>.apk</code> install &amp; clean uninstall</b></summary>
 
-### Direct `.apk` install (OpenWrt 25.12+ / Snapshot, `PKGARCH:=all`)
+- **Installer flags:**
+  - `--full` *(default)* — installs `upanel` + `rpcd-mod-iwinfo`, `rpcd-mod-rpcsys`, `etherwake`, `px5g`, and HTTPS support.
+  - `--core` — installs minimal HTTP-only `upanel` core package.
+  - `--tarball` — forces extraction from `upanel-*-openwrt.tar.gz` instead of `.apk` packages.
 
-Download `upanel-*.apk` and `upanel-full-*.apk` from [**GitHub Releases**](https://github.com/vinaykrofficial/uPanel/releases/latest) and run:
+- **Offline `.apk` install (OpenWrt 25.12+ / Snapshot, `PKGARCH:=all`):**
+  Download `upanel-*.apk` and `upanel-full-*.apk` from [Releases](https://github.com/vinaykrofficial/uPanel/releases/latest):
+  ```sh
+  apk add --allow-untrusted ./upanel-*.apk ./upanel-full-*.apk
+  ```
 
-```sh
-apk add --allow-untrusted ./upanel-*.apk ./upanel-full-*.apk
-```
+- **Clean uninstall:**
+  ```sh
+  /usr/share/upanel/uninstall.sh
+  ```
 
-### Signed `apk` feed install
-
-```sh
-mkdir -p /etc/apk/keys /etc/apk/repositories.d
-wget -O /etc/apk/keys/upanel.pem https://vinaykrofficial.github.io/uPanel/keys/upanel.pem
-echo 'https://vinaykrofficial.github.io/uPanel/apk/packages.adb' > /etc/apk/repositories.d/upanel.list
-apk update && apk add upanel-full
-```
-
-### Uninstall
-
-```sh
-/usr/share/upanel/uninstall.sh
-```
+</details>
 
 ---
 
-## Local Development & Mock Preview
+## 8-Hub LuCI Parity Matrix
+
+Every feature is organized under 8 top-level categories with segmented tabs at the top of each hub:
+
+| Category | Included Tabs & OpenWrt Capabilities |
+| :--- | :--- |
+| **Dashboard** | `UniFi Overview` (6 action cards, RJ45 port rack, live chart, AdGuard toggle) · `30-Day Insights` · `Where Data Goes` (GeoIP/ASN) · `LuCI System Status` (`system.board`, memory, `/overlay`, leases) |
+| **Topology & Ports** | `Network Map` (expandable ISP → Gateway → 5 GHz / 2.4 GHz / Wired SVG tree + side inspector) · `DSA Ports & Switch` (`wan`, `lan1–4`, `2.5GbE` counters) |
+| **Clients & Flows** | `Client Devices` (filterable directory + Inspector Drawer: Path Trace, apps/domains, WoL, Wi-Fi kick, `fw4` block, `.pcap` capture) · `Live Connections` (`nf_conntrack`) |
+| **Wi-Fi & Radios** | `Wi-Fi SSIDs` (`wifi-iface`, WPA3-SAE/OWE/RADIUS, `802.11r/k/v/w`, MAC filters, WMM/DTIM) · `Radio Hardware` (`HE160`, country, TX power, RTS/frag) · `Guest & IoT` · `Channel Scanner` · `Room Coverage` · `AP / Repeater / Mesh` |
+| **Network & Routing** | `Interfaces` (`dhcp`, `static`, `pppoe`, `wireguard`, `6in4`, MTU, metric) · `Devices & VLANs` (bridges, STP, IGMP, DSA `bridge-vlan`) · `DHCP & DNS` (`dnsmasq`, DNSSEC, TFTP/PXE, static leases, `A`/`CNAME`) · `Network Segments` · `WAN & Multi-WAN` (`mwan3`) · `Routing & ARP` · `DDNS & IPv6` |
+| **Firewall & AdGuard** | `Zones & General` (`fw4` policies, SYN-flood, HW/SW flow offloading) · `Port Forwards` (DNAT + hairpin) · `Traffic & NAT Rules` · `DMZ & UPnP` · `AdGuard & Adblock` (DoH presets, allowlists) · `Parental Controls` |
+| **Traffic, QoS & VPN** | `Live Monitor` · `Usage History` (`vnstat2`/`nlbwmon`) · `Smart Queue (SQM)` (CAKE / `fq_codel`, overhead, ECN) · `WireGuard & OpenVPN` · `Tailscale` |
+| **System & Admin** | `System & Clock` (hostname, TZ, syslog, NTP) · `Administration & SSH` (root password, Dropbear, SSH keys, uHTTPd) · `Software (apk/opkg)` · `Startup & Cron` (`rc.list`, `crontab`, `rc.local`) · `LEDs & Mount Points` (`fstab`, Night Mode) · `Backup & Firmware` (`sysupgrade.conf`, `firstboot`) · `Diagnostics & Logs` · `Setup Wizard` |
+
+---
+
+## JIDU Router Hardware Support
+
+Tested & tailored around the OpenWrt target specs used across the JIDU ecosystem:
+
+| Target Family | SoC & Wi-Fi | Highlights |
+| :--- | :--- | :--- |
+| **Jidu / JioRouter AX6000** (`6111`, `6411`, `6611`, `6811`, `6911`) | Qualcomm IPQ9554 · `ath11k` | 4x4 HE160 5 GHz + 2.4 GHz, `2.5GbE` + `1GbE` DSA ports, hardware flow offloading, thermal telemetry |
+| **Jidu AX6000 MediaTek** (`JIDU6101`, `JIDU6J01` / `6801`) | MediaTek Filogic 830 (`MT7986A`) · `mt76` | Full dynamic `iwinfo` / `nl80211` discovery, `apk` (25.12+) & `opkg` compatibility |
+| **Any OpenWrt 22.03 – 25.12+ Router** | `PKGARCH:=all` | Runtime ubus capability probing adapts cleanly to any OpenWrt board |
+
+---
+
+## Development, Builds & Branch Model
+
+<details>
+<summary><b>Local dev server, tests, and Git branch workflow</b></summary>
 
 ```sh
 npm install
-npm run dev                       # Interactive mock JIDU AX6000 UI at http://localhost:5173
-ROUTER=192.168.2.1 npm run dev    # Proxy /ubus to a live JIDU OpenWrt router
-npm run check                     # Svelte + TypeScript verification
-npm test                          # Unit & LuCI parity contract checks
-npm run build                     # Production router SPA bundle -> dist/
-npm run build:demo                # Static GitHub Pages demo -> dist-demo/
+npm run dev                      # Live mock JIDU AX6000 UI at http://localhost:5173
+ROUTER=192.168.2.1 npm run dev   # Proxy /ubus directly to a live JIDU router
+npm run check                    # Svelte 5 + TypeScript strict check
+npm test                         # Contract, ACL & LuCI parity tests
+npm run build                    # Production OpenWrt SPA -> dist/
+npm run build:demo               # Static interactive mock demo -> dist-demo/
 ```
 
-## Branches
+- **`main`** *(default branch)*: Stable tagged releases (`v1.0.1`) & GitHub Pages demo deployments.
+- **`development`**: Active integration branch for making and testing changes prior to merging into `main`.
 
-- **`main`** *(default branch)*: Stable tagged releases & GitHub Pages live demo deployments.
-- **`development`**: Active development branch for making and testing new changes before releasing to `main`.
+</details>
+
+---
+
+## Acknowledgements & License
+
+- **Design & Telemetry Inspiration:** Ubiquiti UniFi Network interface · [vinaykrofficial/lookout-jidu-ax6000](https://github.com/vinaykrofficial/lookout-jidu-ax6000) · [ipankajkumar93/flux](https://github.com/ipankajkumar93/flux)
+- **Maintained by:** [@vinaykrofficial](https://github.com/vinaykrofficial) · Licensed under **GPL-3.0-or-later**
