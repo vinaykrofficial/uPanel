@@ -12,8 +12,6 @@
 **Zero-bloat, offline-first router command center engineered for JIDU AX6000 / JioRouter OpenWrt builds.**  
 *Brings Ubiquiti UniFi visual clarity, Lookout JIDU telemetry, and full LuCI UCI parity together — without touching `/cgi-bin/luci`.*
 
-[Try Live Demo](https://vinaykrofficial.github.io/uPanel/demo/) · [Overview Site](https://vinaykrofficial.github.io/uPanel/) · [Quick Install](#quick-install-on-jidu--openwrt-routers) · [Download `.apk`](https://github.com/vinaykrofficial/uPanel/releases/latest) · [Feature Matrix](#8-hub-luci-parity-matrix)
-
 </div>
 
 ---
