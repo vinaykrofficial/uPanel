@@ -1,6 +1,6 @@
 import { get, writable } from 'svelte/store';
 import { advanceMockCounters, getMockClients, MOCK_ENABLED, MOCK_ROOMS, type MockClient } from './mockUbus';
-import { call, isMockMode } from './ubus';
+import { call, isMockMode, uciGet } from './ubus';
 
 export interface GeoCountry {
   code: string;
@@ -140,7 +140,105 @@ export const wanMeta = writable<WanMeta>({
 });
 
 export const ifaceRates = writable<IfaceRate[]>([]);
+export const topAppsStore = writable<[string, number][]>([]);
+export const appSourceStore = writable<string>(MOCK_ENABLED ? 'Demo Sandbox' : 'Probing OpenWrt DNS & flows…');
+export const liveFlowsStore = writable<ConntrackFlow[]>([]);
 export const roomsStore = writable(MOCK_ROOMS);
+
+// Lookout JIDU longest-suffix domain-to-app map (ported from router/collector.lua)
+const APP_MAP: [string, string[]][] = [
+  ['YouTube', ['youtube.com', 'googlevideo.com', 'ytimg.com', 'youtubei.googleapis.com', 'youtube-nocookie.com', 'youtu.be']],
+  ['Netflix', ['netflix.com', 'nflxvideo.net', 'nflximg.net', 'nflxso.net', 'nflxext.com']],
+  ['Prime Video', ['primevideo.com', 'aiv-cdn.net', 'aiv-delivery.net', 'pv-cdn.net']],
+  ['JioHotstar', ['hotstar.com', 'hotstarext.com', 'jiocinema.com', 'jiohotstar.com', 'jiocinema.net']],
+  ['Disney+', ['disneyplus.com', 'disney-plus.net', 'dssott.com', 'bamgrid.com']],
+  ['Twitch', ['twitch.tv', 'ttvnw.net', 'live-video.net', 'jtvnw.net']],
+  ['Spotify', ['spotify.com', 'scdn.co', 'spotifycdn.com', 'spotifycdn.net']],
+  ['Apple Music', ['music.apple.com', 'aod.itunes.apple.com', 'audio-ssl.itunes.apple.com']],
+  ['Apple TV', ['tv.apple.com', 'hls.itunes.apple.com', 'play.itunes.apple.com']],
+  ['Instagram', ['instagram.com', 'cdninstagram.com']],
+  ['WhatsApp', ['whatsapp.net', 'whatsapp.com']],
+  ['Facebook', ['facebook.com', 'fbcdn.net', 'facebook.net', 'fb.com']],
+  ['X', ['twitter.com', 'x.com', 'twimg.com']],
+  ['Snapchat', ['snapchat.com', 'sc-cdn.net']],
+  ['TikTok', ['tiktok.com', 'tiktokcdn.com', 'tiktokv.com', 'byteoversea.com']],
+  ['Telegram', ['telegram.org', 't.me']],
+  ['Discord', ['discord.gg', 'discord.com', 'discordapp.com', 'discordapp.net', 'discord.media']],
+  ['Reddit', ['reddit.com', 'redd.it', 'redditmedia.com', 'redditstatic.com']],
+  ['LinkedIn', ['linkedin.com', 'licdn.com']],
+  ['GitHub', ['github.com', 'githubusercontent.com', 'githubassets.com', 'github.io']],
+  ['Claude', ['anthropic.com', 'claude.ai', 'claude.com']],
+  ['ChatGPT', ['openai.com', 'chatgpt.com', 'oaistatic.com', 'oaiusercontent.com']],
+  ['Gemini', ['gemini.google.com', 'bard.google.com']],
+  ['Cloudflare', ['cloudflare.com', 'cloudflare-dns.com', 'one.one.one.one', 'cloudflareclient.com']],
+  ['Steam', ['steamcontent.com', 'steampowered.com', 'steamstatic.com', 'steamserver.net', 'steamcommunity.com']],
+  ['PlayStation', ['playstation.net', 'playstation.com', 'sonyentertainmentnetwork.com']],
+  ['Xbox', ['xboxlive.com', 'xbox.com']],
+  ['Epic Games', ['epicgames.com', 'unrealengine.com']],
+  ['Riot Games', ['riotgames.com', 'riotcdn.net', 'playvalorant.com']],
+  ['BGMI', ['battlegroundsmobileindia.com', 'pubgmobile.com', 'krafton.com']],
+  ['Amazon', ['amazon.in', 'amazon.com', 'media-amazon.com', 'ssl-images-amazon.com']],
+  ['Flipkart', ['flipkart.com', 'flixcart.com']],
+  ['Swiggy', ['swiggy.com', 'swiggy.in']],
+  ['Zomato', ['zomato.com', 'zmtcdn.com']],
+  ['Paytm', ['paytm.com', 'paytm.in']],
+  ['PhonePe', ['phonepe.com']],
+  ['Apple', ['apple.com', 'mzstatic.com', 'apple-dns.net', 'aaplimg.com', 'cdn-apple.com']],
+  ['iCloud', ['icloud.com', 'icloud-content.com', 'apple-cloudkit.com']],
+  ['Microsoft', ['microsoft.com', 'windows.com', 'windowsupdate.com', 'live.com', 'office.com', 'teams.microsoft.com', 'msftconnecttest.com', 'azure.com']],
+  ['Xiaomi', ['mi.com', 'xiaomi.com', 'miui.com', 'xiaomi.net']],
+  ['Tuya', ['tuya.com', 'tuyaeu.com', 'tuyain.com', 'tuyaus.com']],
+  ['Tailscale', ['tailscale.com']],
+  ['Speedtest', ['speedtest.net', 'ookla.com', 'fast.com']],
+  ['Google', ['google.com', 'gstatic.com', 'googleapis.com', 'gvt1.com', 'gvt2.com', 'googleusercontent.com', 'google.co.in']]
+];
+
+const APP_SUFFIX = new Map<string, string>();
+for (const [app, suffixes] of APP_MAP) {
+  for (const s of suffixes) APP_SUFFIX.set(s, app);
+}
+
+export function classifyDomainApp(domain: string): string | null {
+  let d = domain.trim().toLowerCase().replace(/\.$/, '');
+  while (d.includes('.')) {
+    const found = APP_SUFFIX.get(d);
+    if (found) return found;
+    const dot = d.indexOf('.');
+    if (dot < 0) break;
+    d = d.slice(dot + 1);
+  }
+  return APP_SUFFIX.get(d) || null;
+}
+
+function classifyIpOrPort(ip: string, dport: number): string | null {
+  if (dport === 41641) return 'Tailscale';
+  if (dport === 51820) return 'WireGuard VPN';
+  if (dport === 8883 || dport === 1883) return 'IoT MQTT / Tuya';
+  if (dport >= 27015 && dport <= 27050) return 'Steam';
+  if (dport === 5222 || dport === 5223) return 'WhatsApp / Push';
+  if (dport === 5228) return 'Google Play';
+  if (dport === 3478 || dport === 3479) return 'WebRTC / Voice';
+  if (ip === '1.1.1.1' || ip === '1.0.0.1' || ip.startsWith('104.16.') || ip.startsWith('172.64.')) return 'Cloudflare';
+  if (ip === '8.8.8.8' || ip === '8.8.4.4' || ip.startsWith('142.250.') || ip.startsWith('172.217.') || ip.startsWith('216.58.')) return 'Google / YouTube';
+  if (ip.startsWith('157.240.') || ip.startsWith('31.13.')) return 'Meta (WhatsApp / IG)';
+  if (ip.startsWith('140.82.')) return 'GitHub';
+  if (ip.startsWith('23.246.') || ip.startsWith('45.57.')) return 'Netflix';
+  if (ip.startsWith('155.133.') || ip.startsWith('162.254.')) return 'Steam';
+  if (ip.startsWith('162.159.13')) return 'Discord';
+  return null;
+}
+
+function syncMockTopApps(clients: MockClient[]) {
+  const agg = new Map<string, number>();
+  for (const c of clients) {
+    for (const [app, hits] of c.apps) {
+      agg.set(app, (agg.get(app) || 0) + hits);
+    }
+  }
+  topAppsStore.set([...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12));
+  liveFlowsStore.set(LIVE_FLOWS);
+  appSourceStore.set('Live DNS & flow inference');
+}
 
 const BASE_RATES = new Map(
   (MOCK_ENABLED ? getMockClients() : []).map((c) => [c.mac, { down: c.downBps, up: c.upBps }])
@@ -391,7 +489,248 @@ async function refreshRealClients(): Promise<void> {
     if (next.length > 0 || get(clientsStore).length === 0) {
       clientsStore.set(next);
     }
+    await refreshRealAppsAndFlows();
   } catch { /* ignore */ }
+}
+
+const realIpToDom = new Map<string, string>();
+
+async function readTailOrFile(path: string, lines = 500): Promise<string> {
+  try {
+    const res = await call<any>(
+      'file',
+      'exec',
+      { command: '/usr/bin/tail', params: ['-n', String(lines), path] },
+      { timeoutMs: 2500, retries: 0 }
+    );
+    if (res && typeof res.stdout === 'string' && res.stdout.trim()) return res.stdout;
+  } catch { /* fallback to file.read */ }
+  try {
+    const res = await call<any>('file', 'read', { path }, { timeoutMs: 2500, retries: 0 });
+    return String(res?.data || '');
+  } catch {
+    return '';
+  }
+}
+
+export async function refreshRealAppsAndFlows(): Promise<void> {
+  if (isMockMode()) {
+    syncMockTopApps(get(clientsStore));
+    return;
+  }
+
+  const netApps = new Map<string, number>();
+  const ipApps = new Map<string, Map<string, number>>();
+  const ipDoms = new Map<string, Map<string, number>>();
+  const sources: string[] = [];
+
+  const recordDom = (srcIp: string, dom: string, weight = 1) => {
+    const d = dom.trim().toLowerCase();
+    if (!d || d === 'localhost') return;
+    if (srcIp) {
+      let dm = ipDoms.get(srcIp);
+      if (!dm) { dm = new Map(); ipDoms.set(srcIp, dm); }
+      dm.set(d, (dm.get(d) || 0) + weight);
+    }
+    const app = classifyDomainApp(d);
+    if (app) {
+      netApps.set(app, (netApps.get(app) || 0) + weight);
+      if (srcIp) {
+        let am = ipApps.get(srcIp);
+        if (!am) { am = new Map(); ipApps.set(srcIp, am); }
+        am.set(app, (am.get(app) || 0) + weight);
+      }
+    }
+  };
+
+  // 1. Probe AdGuard Home querylog.json (UCI work_dir + standard OpenWrt locations)
+  try {
+    const agCfg = await uciGet('adguardhome', 'config').catch(() => ({} as Record<string, any>));
+    const candidates = [
+      agCfg?.work_dir ? `${String(agCfg.work_dir).replace(/\/$/, '')}/data/querylog.json` : '',
+      '/var/lib/adguardhome/data/querylog.json',
+      '/etc/adguardhome/data/querylog.json',
+      '/tmp/adguardhome/data/querylog.json'
+    ].filter((v, i, a) => v && a.indexOf(v) === i);
+
+    for (const p of candidates) {
+      const raw = await readTailOrFile(p, 500);
+      if (!raw) continue;
+      let parsedLines = 0;
+      for (const line of raw.split('\n')) {
+        const s = line.trim();
+        if (!s.startsWith('{')) continue;
+        try {
+          const entry = JSON.parse(s);
+          const qh = String(entry?.QH || '');
+          const cip = String(entry?.IP || '');
+          if (qh) {
+            parsedLines++;
+            recordDom(cip, qh, 1);
+            if (Array.isArray(entry?.Answer)) {
+              for (const ans of entry.Answer) {
+                const v = String(ans?.Value || '');
+                if (/^\d+\.\d+\.\d+\.\d+$/.test(v) || v.includes(':')) realIpToDom.set(v, qh);
+              }
+            }
+          }
+        } catch { /* ignore malformed partial line */ }
+      }
+      if (parsedLines > 0) {
+        sources.push('AdGuard Home');
+        break;
+      }
+    }
+  } catch { /* ignore */ }
+
+  // 2. Read dnsmasq logs via syslog ring (log.read) + dnsmasq log files
+  try {
+    const [logRes, dhcpCfg] = await Promise.all([
+      call<any>('log', 'read', { lines: 400 }, { timeoutMs: 3000, retries: 0 }).catch(() => ({})),
+      uciGet('dhcp', '@dnsmasq[0]').catch(() => ({} as Record<string, any>))
+    ]);
+    const chunks: string[] = [];
+    if (Array.isArray(logRes?.log)) {
+      for (const row of logRes.log) {
+        if (row?.msg) chunks.push(String(row.msg));
+      }
+    }
+    const logPath = String(dhcpCfg?.logfacility || '');
+    for (const fp of [logPath, '/tmp/dnsmasq.log', '/var/log/dnsmasq.log'].filter((v, i, a) => v && v !== '-' && a.indexOf(v) === i)) {
+      const text = await readTailOrFile(fp, 500);
+      if (text) chunks.push(text);
+    }
+
+    let dnsLines = 0;
+    for (const line of chunks.join('\n').split('\n')) {
+      const qm = line.match(/query\[[A-Z0-9]+\]\s+(\S+)\s+from\s+(\S+)/);
+      if (qm) {
+        dnsLines++;
+        recordDom(qm[2], qm[1], 1);
+        continue;
+      }
+      const rm = line.match(/(?:reply|cached)\s+(\S+)\s+is\s+(\S+)/);
+      if (rm && rm[2] !== '<CNAME>' && (/^\d+\.\d+\.\d+\.\d+$/.test(rm[2]) || rm[2].includes(':'))) {
+        realIpToDom.set(rm[2], rm[1].toLowerCase());
+      }
+    }
+    if (dnsLines > 0) sources.push('dnsmasq');
+  } catch { /* ignore */ }
+
+  // 3. Parse /proc/net/nf_conntrack for live connections, per-client bytes, & flow-based app inference
+  const flowList: ConntrackFlow[] = [];
+  const clientByIp = new Map<string, MockClient>();
+  for (const c of get(clientsStore)) {
+    if (c.ip && c.ip !== '—') clientByIp.set(c.ip, c);
+  }
+  const clientBytes = new Map<string, { rx: number; tx: number }>();
+
+  try {
+    const ctRes = await call<any>('file', 'read', { path: '/proc/net/nf_conntrack' }, { timeoutMs: 3000, retries: 0 }).catch(() => null);
+    const rawCt = String(ctRes?.data || '');
+    if (rawCt) {
+      let matchedCt = 0;
+      for (const line of rawCt.split('\n')) {
+        if (!line) continue;
+        const pm = line.match(/^\S+\s+\d+\s+([a-z]+)/i);
+        const proto = pm ? pm[1].toUpperCase() : 'IP';
+        const srcMatches = [...line.matchAll(/\bsrc=([^\s]+)/g)].map((m) => m[1]);
+        const dstMatches = [...line.matchAll(/\bdst=([^\s]+)/g)].map((m) => m[1]);
+        const sportMatch = line.match(/\bsport=(\d+)/);
+        const dportMatch = line.match(/\bdport=(\d+)/);
+        const bytesMatches = [...line.matchAll(/\bbytes=(\d+)/g)].map((m) => Number(m[1]));
+
+        const srcIp = srcMatches[0] || '';
+        const dstIp = dstMatches[0] || '';
+        const dport = Number(dportMatch?.[1] || 0);
+        const sport = Number(sportMatch?.[1] || 0);
+        if (!srcIp || !dstIp || dstIp === srcIp) continue;
+
+        const client = clientByIp.get(srcIp) || clientByIp.get(dstIp);
+        if (!client) continue;
+        const remoteIp = srcIp === client.ip ? dstIp : srcIp;
+        if (/^(192\.168\.|10\.|127\.|169\.254\.|224\.|239\.|fe80:)/i.test(remoteIp)) continue;
+
+        const origBytes = bytesMatches[0] || 0;
+        const repBytes = bytesMatches[1] || origBytes;
+        const prevB = clientBytes.get(client.ip) || { rx: 0, tx: 0 };
+        clientBytes.set(client.ip, { rx: prevB.rx + repBytes, tx: prevB.tx + origBytes });
+
+        const knownDom = realIpToDom.get(remoteIp);
+        const domApp = knownDom ? classifyDomainApp(knownDom) : null;
+        const app = domApp || classifyIpOrPort(remoteIp, dport);
+
+        if (knownDom) {
+          recordDom(client.ip, knownDom, 1);
+        } else if (app) {
+          matchedCt++;
+          netApps.set(app, (netApps.get(app) || 0) + 1);
+          let am = ipApps.get(client.ip);
+          if (!am) { am = new Map(); ipApps.set(client.ip, am); }
+          am.set(app, (am.get(app) || 0) + 1);
+        }
+
+        if (flowList.length < 40) {
+          flowList.push({
+            proto,
+            srcIp: client.ip,
+            srcPort: sport,
+            dstIp: knownDom || remoteIp,
+            dstPort: dport,
+            host: client.customName || client.host,
+            app: app || (dport === 443 ? 'HTTPS' : dport === 80 ? 'HTTP' : `${proto}:${dport}`),
+            bytes: repBytes + origBytes,
+            state: line.includes('ASSURED') ? 'ASSURED' : 'ACTIVE'
+          });
+        }
+      }
+      if (flowList.length > 0 || matchedCt > 0) sources.push('nf_conntrack');
+    }
+  } catch { /* ignore */ }
+
+  if (flowList.length > 0) {
+    flowList.sort((a, b) => b.bytes - a.bytes);
+    liveFlowsStore.set(flowList.slice(0, 25));
+  }
+
+  // Merge newly discovered per-client apps, domains & conntrack counters without losing earlier history
+  if (ipApps.size > 0 || ipDoms.size > 0 || clientBytes.size > 0) {
+    clientsStore.update((list) =>
+      list.map((c) => {
+        const am = new Map(c.apps);
+        const discoveredApps = ipApps.get(c.ip);
+        if (discoveredApps) {
+          for (const [k, v] of discoveredApps) {
+            am.set(k, Math.max(am.get(k) || 0, v));
+          }
+        }
+        const dm = new Map(c.doms);
+        const discoveredDoms = ipDoms.get(c.ip);
+        if (discoveredDoms) {
+          for (const [k, v] of discoveredDoms) {
+            dm.set(k, Math.max(dm.get(k) || 0, v));
+          }
+        }
+        const cb = clientBytes.get(c.ip);
+        return {
+          ...c,
+          rxBytes: cb ? Math.max(c.rxBytes, cb.rx) : c.rxBytes,
+          txBytes: cb ? Math.max(c.txBytes, cb.tx) : c.txBytes,
+          apps: [...am.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8),
+          doms: [...dm.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+        };
+      })
+    );
+  }
+
+  // Merge session-wide topAppsStore so totals stay responsive and accurate
+  const mergedTop = new Map<string, number>(get(topAppsStore));
+  for (const [app, hits] of netApps) {
+    mergedTop.set(app, Math.max(mergedTop.get(app) || 0, hits));
+  }
+  const sorted = [...mergedTop.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  topAppsStore.set(sorted);
+  appSourceStore.set(sources.length > 0 ? sources.join(' + ') : 'Waiting for DNS / conntrack flows');
 }
 
 async function probeRealLatency(target: string): Promise<number | null> {
@@ -458,8 +797,11 @@ export function startTelemetryTicker() {
         if (tickCount % 10 === 0) {
           await detectWanMeta();
         }
-        if (tickCount % 15 === 0) {
+        if (tickCount % 8 === 0) {
           void refreshRealClients();
+        }
+        if (tickCount % 4 === 0) {
+          void refreshRealAppsAndFlows();
         }
       }
 
@@ -644,3 +986,7 @@ export const LIVE_FLOWS: ConntrackFlow[] = [
   { proto: 'UDP', srcIp: '192.168.2.133', srcPort: 41641, dstIp: '199.38.181.20', dstPort: 41641, host: 'TrueNAS-Home', app: 'Tailscale DERP', bytes: 28_400_000, state: 'ASSURED' },
   { proto: 'TCP', srcIp: '192.168.2.119', srcPort: 40192, dstIp: '13.235.109.22', dstPort: 8883, host: 'Hallway-Smart-Plug', app: 'Tuya MQTT', bytes: 124_000, state: 'ESTABLISHED' }
 ];
+
+if (MOCK_ENABLED) {
+  syncMockTopApps(getMockClients());
+}

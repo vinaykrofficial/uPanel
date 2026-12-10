@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    clientsStore, trafficSeries, wanMeta, GEO_COUNTRIES, GEO_ORGS, OUTAGES_30D
+    clientsStore, trafficSeries, wanMeta, topAppsStore, appSourceStore, refreshRealAppsAndFlows, GEO_COUNTRIES, GEO_ORGS, OUTAGES_30D
   } from '../lib/telemetry';
   import { call, isMockMode, uciGet, uciSet } from '../lib/ubus';
   import { refreshChanges } from '../lib/unsaved';
@@ -93,15 +93,15 @@
     return 1;
   }
 
-  $: topApps = (() => {
-    const map = new Map<string, number>();
-    for (const c of $clientsStore) {
-      for (const [app, hits] of c.apps) {
-        map.set(app, (map.get(app) || 0) + hits);
-      }
-    }
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  })();
+  $: topApps = $topAppsStore.slice(0, 10);
+
+  function openAppOwner(appName: string) {
+    const owner = [...$clientsStore]
+      .filter((c) => c.apps.some(([a]) => a === appName))
+      .sort((a, b) => (b.apps.find(([x]) => x === appName)?.[1] || 0) - (a.apps.find(([x]) => x === appName)?.[1] || 0))[0];
+    if (owner) drawerDeviceMac.set(owner.mac);
+    else go('clients', 'flows');
+  }
 
   $: wifiClients = $clientsStore.filter((c) => !c.wired);
 
@@ -366,11 +366,34 @@
     <!-- Lookout Telemetry Row: Top Apps + Wi-Fi Health & Signal Scatter -->
     <div class="grid-2">
       <div class="panel">
-        <div class="panel-h"><h2>Top Apps Across Network</h2><span class="sub">Live DNS &amp; flow inference</span></div>
-        <div class="panel-b" style="display:flex;gap:8px;flex-wrap:wrap">
-          {#each topApps as [app, hits]}
-            <span class="tag accent" style="padding:5px 11px;font-size:12.5px">{app} · {hits}</span>
-          {/each}
+        <div class="panel-h">
+          <h2>Top Apps Across Network</h2>
+          <span class="sub">{$appSourceStore}</span>
+        </div>
+        <div class="panel-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          {#if topApps.length > 0}
+            {#each topApps as [app, hits]}
+              <button
+                type="button"
+                class="tag accent"
+                style="padding:5px 11px;font-size:12.5px;border:0;cursor:pointer"
+                on:click={() => openAppOwner(app)}
+                title="Inspect active client using {app}"
+              >
+                {app} · {hits}
+              </button>
+            {/each}
+          {:else}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;flex-wrap:wrap">
+              <span class="muted" style="font-size:12.5px">
+                Waiting for DNS queries or conntrack flows (enable dnsmasq <code>logqueries</code> or AdGuard querylog if empty).
+              </span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="btn sm" on:click={() => refreshRealAppsAndFlows()}>Refresh</button>
+                <button type="button" class="btn sm" on:click={() => go('network', 'dhcp')}>DNS Logs</button>
+              </div>
+            </div>
+          {/if}
         </div>
       </div>
       <div class="panel">

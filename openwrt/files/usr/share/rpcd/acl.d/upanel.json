@@ -30,6 +30,12 @@
         "/proc/mounts": ["read"],
         "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
         "/proc/sys/net/netfilter/nf_conntrack_max": ["read"],
+        "/proc/net/nf_conntrack": ["read"],
+        "/tmp/dnsmasq.log": ["read"],
+        "/var/log/dnsmasq.log": ["read"],
+        "/var/lib/adguardhome/data/querylog.json": ["read"],
+        "/etc/adguardhome/data/querylog.json": ["read"],
+        "/tmp/adguardhome/data/querylog.json": ["read"],
         "/sys/class/thermal/thermal_zone0/temp": ["read"],
         "/sys/class/net/*": ["read"],
         "/etc/apk/repositories": ["read"]
@@ -60,7 +66,8 @@
         "/usr/bin/traceroute": ["exec"],
         "/usr/bin/nslookup": ["exec"],
         "/bin/dmesg": ["exec"],
-        "/usr/bin/etherwake": ["exec"]
+        "/usr/bin/etherwake": ["exec"],
+        "/usr/bin/tail": ["exec"]
       }
     }
   }

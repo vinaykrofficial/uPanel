@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { clientsStore, toggleClientBlock, LIVE_FLOWS } from '../lib/telemetry';
+  import { clientsStore, toggleClientBlock, liveFlowsStore } from '../lib/telemetry';
   import { drawerDeviceMac } from '../lib/stores';
   import { formatBytes, formatDuration, formatMbps } from '../lib/validate';
   import { uciAdd } from '../lib/ubus';
@@ -38,7 +38,7 @@
     );
   });
 
-  $: filteredFlows = LIVE_FLOWS.filter((f) => {
+  $: filteredFlows = $liveFlowsStore.filter((f) => {
     if (protoFilter !== 'ALL' && f.proto !== protoFilter) return false;
     const q = flowSearch.trim().toLowerCase();
     if (!q) return true;
