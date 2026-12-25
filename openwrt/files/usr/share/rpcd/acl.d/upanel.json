@@ -1,6 +1,6 @@
 {
   "upanel": {
-    "description": "uPanel for JIDU Routers - least-privilege administrative ACLs",
+    "description": "uPanel for JIDU Routers - administrative access with explicit UCI config list (excludes rpcd login hashes and luci). NOTE: write access to /etc/crontabs/root and authorized_keys makes this group root-equivalent — assign it only to the router administrator.",
     "read": {
       "ubus": {
         "session": ["access", "get", "list"],
@@ -12,13 +12,14 @@
         "iwinfo": ["devices", "info", "scan", "assoclist", "freqlist", "countrylist", "txpowerlist", "htmodes", "hwmodes"],
         "system": ["board", "info"],
         "rc": ["list"],
+        "service": ["list"],
         "luci": ["getTimezones", "getLocaltime", "getRealtimeStats", "getLEDs", "getSwconfigFeatures", "getSwconfigPortState"],
         "luci-rpc": ["getBoardJSON", "getNetworkDevices", "getHostHints", "getDHCPLeases", "getWirelessDevices"],
         "log": ["read"],
         "file": ["read", "stat"],
         "hostapd.*": ["get_clients"]
       },
-      "uci": ["*"],
+      "uci": ["network", "wireless", "firewall", "dhcp", "system", "upanel", "uhttpd", "dropbear", "fstab", "mwan3", "sqm", "vnstat", "nlbwmon", "upnpd", "openvpn", "pbr", "ddns", "adblock", "banip", "adguardhome", "usteer", "dawn"],
       "file": {
         "/etc/crontabs/root": ["read"],
         "/etc/dropbear/authorized_keys": ["read"],
@@ -55,7 +56,7 @@
         "session": ["destroy"],
         "hostapd.*": ["del_client"]
       },
-      "uci": ["*"],
+      "uci": ["network", "wireless", "firewall", "dhcp", "system", "upanel", "uhttpd", "dropbear", "fstab", "mwan3", "sqm", "vnstat", "nlbwmon", "upnpd", "openvpn", "pbr", "ddns", "adblock", "banip", "adguardhome", "usteer", "dawn"],
       "file": {
         "/etc/crontabs/root": ["write"],
         "/etc/dropbear/authorized_keys": ["write"],
@@ -68,6 +69,35 @@
         "/bin/dmesg": ["exec"],
         "/usr/bin/etherwake": ["exec"],
         "/usr/bin/tail": ["exec"]
+      }
+    }
+  },
+  "upanel-readonly": {
+    "description": "uPanel for JIDU Routers - read-only dashboard, topology, telemetry and logs. No write operations or credential reads.",
+    "read": {
+      "ubus": {
+        "session": ["access", "get", "list"],
+        "uci": ["get", "state"],
+        "network.device": ["status"],
+        "network.interface": ["dump"],
+        "network.interface.*": ["status"],
+        "iwinfo": ["devices", "info", "assoclist", "freqlist", "countrylist", "txpowerlist", "htmodes", "hwmodes"],
+        "system": ["board", "info"],
+        "rc": ["list"],
+        "service": ["list"],
+        "luci": ["getTimezones", "getLocaltime", "getRealtimeStats", "getLEDs", "getSwconfigFeatures", "getSwconfigPortState"],
+        "luci-rpc": ["getBoardJSON", "getNetworkDevices", "getHostHints", "getDHCPLeases", "getWirelessDevices"],
+        "log": ["read"],
+        "file": ["read", "stat"],
+        "hostapd.*": ["get_clients"]
+      },
+      "uci": ["network", "wireless", "firewall", "dhcp", "system", "upanel", "sqm", "vnstat", "nlbwmon", "upnpd", "adblock", "banip", "adguardhome", "usteer", "dawn"],
+      "file": {
+        "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
+        "/proc/sys/net/netfilter/nf_conntrack_max": ["read"],
+        "/proc/net/nf_conntrack": ["read"],
+        "/sys/class/thermal/thermal_zone0/temp": ["read"],
+        "/sys/class/net/*": ["read"]
       }
     }
   }

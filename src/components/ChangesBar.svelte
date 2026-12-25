@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { stagedList, revertAllChanges } from '../lib/unsaved';
+  import { stagedList, changesError, refreshChanges, revertAllChanges } from '../lib/unsaved';
   import { applyWithRollback } from '../lib/confirm';
   import { toast } from '../lib/toast';
 
@@ -22,7 +22,14 @@
   }
 </script>
 
-{#if $stagedList.length > 0}
+{#if $changesError && $stagedList.length === 0}
+  <div class="changes-bar" role="status" aria-label="Could not check pending UCI changes">
+    <span class="tag warn">Could not check pending changes</span>
+    <button type="button" class="btn sm" style="background:transparent;color:inherit;border-color:rgba(255,255,255,0.28)" on:click={() => refreshChanges()}>
+      Retry
+    </button>
+  </div>
+{:else if $stagedList.length > 0}
   <div class="changes-bar" role="region" aria-label="Pending UCI changes">
     <span class="tag accent">{$stagedList.length} staged UCI {$stagedList.length === 1 ? 'change' : 'changes'}</span>
     <button type="button" class="btn sm" style="background:transparent;color:inherit;border-color:rgba(255,255,255,0.28)" on:click={() => (showDiff = true)}>

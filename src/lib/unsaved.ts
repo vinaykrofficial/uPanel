@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { uciChanges, uciRevert } from './ubus';
 
 export interface StagedChange {
@@ -11,6 +11,8 @@ export interface StagedChange {
 
 export const stagedList = writable<StagedChange[]>([]);
 export const dirtyTabs = writable<Set<string>>(new Set());
+/** Non-null when the most recent `uci changes` check failed (never masquerade as "nothing pending"). */
+export const changesError = writable<string | null>(null);
 
 export async function refreshChanges(): Promise<StagedChange[]> {
   try {
@@ -29,18 +31,20 @@ export async function refreshChanges(): Promise<StagedChange[]> {
         });
       }
     }
+    changesError.set(null);
     stagedList.set(list);
     return list;
-  } catch {
-    return [];
+  } catch (err: any) {
+    changesError.set(String(err?.message || 'Could not check pending UCI changes'));
+    return get(stagedList);
   }
 }
 
-export async function revertAllChanges(): Promise<void> {
-  const configs = new Set<string>();
-  let current: StagedChange[] = [];
-  stagedList.subscribe((v) => (current = v))();
-  current.forEach((c) => configs.add(c.config));
+export async function revertAllChanges(onlyConfigs?: string[]): Promise<void> {
+  const configs = new Set<string>(onlyConfigs ?? []);
+  if (configs.size === 0) {
+    get(stagedList).forEach((c) => configs.add(c.config));
+  }
   if (configs.size === 0) {
     await uciRevert();
   } else {
@@ -61,8 +65,5 @@ export function markDirty(key: string, isDirty: boolean) {
 }
 
 export function hasUnsavedChanges(): boolean {
-  let has = false;
-  stagedList.subscribe((l) => { if (l.length > 0) has = true; })();
-  dirtyTabs.subscribe((s) => { if (s.size > 0) has = true; })();
-  return has;
+  return get(stagedList).length > 0 || get(dirtyTabs).size > 0;
 }

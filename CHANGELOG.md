@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.0.4] — 2026-12-25
+
+### Added & Hardened (Upstream Sync from `ipankajkumar93/flux`)
+- **Anti-Lockout Rollback Safety (`confirm.ts`, `ConfirmApply.svelte`, `ubus.ts`):**
+  - Wall-clock deadline countdown prevents background browser tabs from drifting out of sync with the router.
+  - Router `uci apply` timer now runs **20s longer** than the UI countdown so the browser always decides Keep vs. Revert first.
+  - Pending-rollback guard persists across tab reloads (`sessionStorage`) and blocks plain `uciCommit()` or a second `applyWithRollback()` while a window is open (preventing `rpcd` from wiping the rollback snapshot).
+  - Handles `UBUS_STATUS_NOT_FOUND` (4) and `UBUS_STATUS_NO_DATA` (5) on `uci confirm`/`uci rollback` as "already rolled back", locks countdown while confirmation is in flight, and reports clear guidance on apply timeouts.
+  - Adds `aria-modal="true"` and raised stacking order (`z-index: 1200`) to the Keep/Rollback dialog.
+- **Session & ubus Reliability (`ubus.ts`, `unsaved.ts`, `ChangesBar.svelte`):**
+  - Single-flight `probeSessionAlive()` check prevents a burst of concurrent `PERMISSION_DENIED` replies from racing to log out the user.
+  - Detects unexpected `text/html` responses (captive portal or proxy intercepting `/ubus`) with a clear error message.
+  - `uciDelete` treats `UBUS_STATUS_NOT_FOUND` (4) on an already-absent option as success (OpenWrt 25.12.6 fix).
+  - `unsaved.ts` exposes `changesError` so a failed `uci changes` call is shown with a **Retry** button instead of silently pretending nothing is pending; `revertAllChanges(onlyConfigs?)` supports scoped revert.
+- **Least-Privilege `rpcd` ACL (`openwrt/files/usr/share/rpcd/acl.d/upanel.json`):**
+  - Replaced `"uci": ["*"]` wildcard with an explicit list of UCI configs (excluding `rpcd` login hashes and `luci`).
+  - Documented that write access to cron and `authorized_keys` makes the `upanel` admin group root-equivalent.
+  - Added a `upanel-readonly` ACL group for read-only dashboards, topology, telemetry, and logs.
+- **Release Workflow (`.github/workflows/release.yml`):**
+  - Added explicit `name: ${{ github.ref_name }}` release title for GitHub Releases compatibility.
+
+### Fixed
+- **Top Apps Across Network (`telemetry.ts`, `DashboardHub.svelte`, `ClientsHub.svelte`, `upanel.json`):** Added multi-source domain/flow inference across AdGuard Home `querylog.json`, `dnsmasq` logs, and `/proc/net/nf_conntrack` using longest-suffix app mapping.
+
 ## [1.0.3] — 2026-12-09
 
 ### Fixed & Changed

@@ -1,9 +1,14 @@
 <script lang="ts">
-  import { rollbackState, confirmApply, manualRollback } from '../lib/confirm';
+  import { onMount } from 'svelte';
+  import { rollbackState, confirmApply, manualRollback, resumePendingRollback } from '../lib/confirm';
+
+  onMount(() => {
+    resumePendingRollback();
+  });
 </script>
 
 {#if $rollbackState?.active}
-  <div class="overlay" role="dialog" aria-label="Confirm applied changes">
+  <div class="overlay" role="dialog" aria-modal="true" aria-label="Confirm applied changes" style="z-index:1200">
     <div class="modal" style="width:min(480px,95vw)">
       <div class="modal-h">
         <h3>Anti-Lockout Verification</h3>
@@ -18,8 +23,11 @@
             otherwise OpenWrt will automatically revert to the previous safe configuration.
           </p>
           <div class="bar" style="margin:12px 0">
-            <i style="width:{Math.round(($rollbackState.secondsLeft / $rollbackState.totalSeconds) * 100)}%"></i>
+            <i style="width:{Math.round(($rollbackState.secondsLeft / Math.max(1, $rollbackState.totalSeconds)) * 100)}%"></i>
           </div>
+          <p class="muted" style="font-size:12px;margin:0">
+            The router's own rollback timer runs 20s longer than this countdown so you always decide first.
+          </p>
         {:else if $rollbackState.status === 'confirming'}
           <p>Confirming configuration with router…</p>
         {:else if $rollbackState.status === 'confirmed'}

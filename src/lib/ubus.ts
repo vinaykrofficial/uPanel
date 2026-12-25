@@ -5,9 +5,81 @@ const NULL_SESSION = '00000000000000000000000000000000';
 const SESSION_KEY = 'upanel-ubus-sid';
 const USER_KEY = 'upanel-ubus-user';
 const DEMO_OUT_KEY = 'upanel-demo-logged-out';
+const PENDING_ROLLBACK_KEY = 'upanel-pending-rollback';
 
 let sid: string | null = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_KEY) : null;
 let rpcId = 1;
+let sessionProbeInFlight: Promise<boolean> | null = null;
+
+export interface PendingRollbackMeta {
+  label: string;
+  deadlineMs: number;
+  totalSeconds: number;
+}
+
+export function getPendingRollback(): PendingRollbackMeta | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PENDING_ROLLBACK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingRollbackMeta;
+    if (!parsed || typeof parsed.deadlineMs !== 'number' || parsed.deadlineMs <= Date.now()) {
+      sessionStorage.removeItem(PENDING_ROLLBACK_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function setPendingRollback(meta: PendingRollbackMeta | null): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    if (meta) sessionStorage.setItem(PENDING_ROLLBACK_KEY, JSON.stringify(meta));
+    else sessionStorage.removeItem(PENDING_ROLLBACK_KEY);
+  } catch { /* ignore storage errors */ }
+}
+
+/**
+ * Probe the active session once across concurrent failing requests so a burst
+ * of in-flight calls cannot clear the session multiple times or race on logout.
+ */
+async function probeSessionAlive(): Promise<boolean> {
+  if (MOCK_ENABLED) return Boolean(sid && sid !== NULL_SESSION);
+  if (!sid || sid === NULL_SESSION) return false;
+  if (sessionProbeInFlight) return sessionProbeInFlight;
+  sessionProbeInFlight = (async () => {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3500);
+      const res = await fetch('/ubus', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: rpcId++,
+          method: 'call',
+          params: [getSessionId(), 'session', 'get', {}]
+        })
+      });
+      clearTimeout(timer);
+      if (!res.ok) return true; // inconclusive HTTP error, keep session
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('text/html')) return true; // captive portal, not expiry
+      const data = await res.json();
+      const arr = data?.result;
+      if (Array.isArray(arr) && Number(arr[0]) === 6) return false;
+      return true;
+    } catch {
+      return true; // network hiccup, do not treat as logout
+    } finally {
+      sessionProbeInFlight = null;
+    }
+  })();
+  return sessionProbeInFlight;
+}
 
 export interface UbusOptions {
   timeoutMs?: number;
@@ -91,6 +163,10 @@ export async function call<T = any>(
       });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('text/html')) {
+        throw new UbusError(10, 'Unexpected HTML response (captive portal or proxy intercepted /ubus)');
+      }
       routerReachable.set(true);
       const data = await res.json();
       if (data.error) {
@@ -102,7 +178,8 @@ export async function call<T = any>(
       const code = Number(arr[0]);
       if (code !== 0) {
         if (code === 6 && object !== 'session') {
-          setSession(null, null);
+          const alive = await probeSessionAlive();
+          if (!alive) setSession(null, null);
         }
         throw new UbusError(code, UBUS_STATUS[code] || `ubus status ${code}`);
       }
@@ -140,6 +217,7 @@ export async function logout(): Promise<void> {
       await call('session', 'destroy', {}, { retries: 0 });
     }
   } catch { /* ignore */ }
+  setPendingRollback(null);
   setSession(null, null);
 }
 
@@ -190,7 +268,13 @@ export async function uciAdd(config: string, type: string, name?: string, values
 export async function uciDelete(config: string, section: string, option?: string): Promise<void> {
   const params: Record<string, unknown> = { config, section };
   if (option) params.option = option;
-  await call('uci', 'delete', params);
+  try {
+    await call('uci', 'delete', params);
+  } catch (err) {
+    // OpenWrt rpcd returns UBUS_STATUS_NOT_FOUND (4) when deleting an option that is already absent.
+    if (err instanceof UbusError && err.code === 4 && option) return;
+    throw err;
+  }
 }
 
 export async function uciChanges(): Promise<Record<string, any[][]>> {
@@ -203,6 +287,12 @@ export async function uciRevert(config?: string): Promise<void> {
 }
 
 export async function uciCommit(config: string): Promise<void> {
+  if (getPendingRollback()) {
+    throw new UbusError(
+      1,
+      'A rollback confirmation is currently open. Keep or roll back that change before committing.'
+    );
+  }
   await call('uci', 'commit', { config });
 }
 
